@@ -19,7 +19,7 @@
 
 ## 下载 macOS 版
 
-下载 [Marginalia（Apple 芯片）](https://github.com/hwqruc/marginalia-reader/releases/download/v0.1.1-preview.1/Marginalia-macOS-arm64.zip)，解压后在 Finder 双击 **Marginalia.app**。应用会打开独立窗口，内置本地服务。预览版使用临时签名。如果 macOS 拦截从浏览器下载的应用，首次尝试打开后，可在 **系统设置 → 隐私与安全性 → 仍要打开**中放行。
+下载 [Marginalia（Apple 芯片）](https://github.com/hwqruc/marginalia-reader/releases/download/v0.1.2-preview.1/Marginalia-macOS-arm64.zip)，解压后在 Finder 双击 **Marginalia.app**。应用会打开独立窗口，内置本地服务。预览版使用临时签名。如果 macOS 拦截从浏览器下载的应用，首次尝试打开后，可在 **系统设置 → 隐私与安全性 → 仍要打开**中放行。
 
 桌面版文献库保存在 `~/Library/Application Support/Marginalia`。浏览器预览版使用独立目录。可在首次启动桌面版前，将旧文献库备份并恢复到桌面版的数据位置。
 

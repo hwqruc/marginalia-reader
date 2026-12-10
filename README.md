@@ -19,7 +19,7 @@ A local-first, bilingual academic PDF reader. Select a passage to translate it i
 
 ## Download for Mac
 
-Download [Marginalia for Apple silicon](https://github.com/hwqruc/marginalia-reader/releases/download/v0.1.1-preview.1/Marginalia-macOS-arm64.zip), unzip it, and double-click **Marginalia.app** in Finder. The app bundles its local service and opens its own window. The preview is ad-hoc signed. If macOS blocks it after download, use **System Settings → Privacy & Security → Open Anyway** after the first launch attempt.
+Download [Marginalia for Apple silicon](https://github.com/hwqruc/marginalia-reader/releases/download/v0.1.2-preview.1/Marginalia-macOS-arm64.zip), unzip it, and double-click **Marginalia.app** in Finder. The app bundles its local service and opens its own window. The preview is ad-hoc signed. If macOS blocks it after download, use **System Settings → Privacy & Security → Open Anyway** after the first launch attempt.
 
 The desktop library lives in `~/Library/Application Support/Marginalia`. The original browser preview uses its own data directory. To move an existing library, create a backup and restore it to the desktop data directory before the first launch.
 
