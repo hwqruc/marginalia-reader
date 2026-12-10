@@ -1,0 +1,38 @@
+export type Color = 'yellow' | 'green' | 'blue' | 'red' | 'purple'
+export const colors: Color[] = ['yellow', 'green', 'blue', 'red', 'purple']
+export type Rect = {x: number; y: number; w: number; h: number}
+export type Segment = { page: number; rects: Rect[]; quote: string }
+export type Capture = { segments: Segment[]; text: string; box: DOMRect; context: string; mode?: Mode }
+
+export interface Note extends Segment {
+  id: string
+  color: Color
+  mark: 'highlight' | 'underline'
+  text: string
+  source: 'user' | 'ai'
+  collapsed: boolean
+  created: string
+  updated: string
+}
+
+export interface Paper {
+  id: string; title: string; author: string; year: string; doi: string
+  folder: string; tags: string[]; filename: string; favorite: boolean
+  page: number; pages: number; opened: string; added: string
+  status: 'unread' | 'reading' | 'finished'
+}
+
+export type Lang = 'en' | 'zh'
+export type Mode = 'academic' | 'literal' | 'plain' | 'term' | 'logic' | 'method' | 'formula'
+  | 'algorithm' | 'background' | 'evidence' | 'critique'
+
+export interface Settings {
+  language: Lang; target: string; theme: 'light' | 'warm' | 'dark'; auto: boolean
+  style: 'academic' | 'literal' | 'plain'; base: string; model: string; temperature: number
+  tokens: number; timeout: number; prompt: string; hasKey: boolean
+}
+
+export const defaults: Settings = {
+  language: 'en', target: 'Simplified Chinese', theme: 'light', auto: true, style: 'academic',
+  base: '', model: '', temperature: 0.2, tokens: 1800, timeout: 35, prompt: '', hasKey: false,
+}

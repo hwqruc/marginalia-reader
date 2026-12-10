@@ -1,0 +1,59 @@
+{
+  "paper": {
+    "id": "123a9b11acfdda0dafc8377c03c7c3e2c21b0a24ff12ed02589e477ace62f6bd",
+    "title": "Reading as a Method",
+    "author": "Marginalia",
+    "year": "2026",
+    "doi": "",
+    "folder": "Reader series",
+    "tags": [
+      "Close reading",
+      "Annotation"
+    ],
+    "pages": 4,
+    "status": "reading",
+    "filename": "reading-as-a-method.pdf"
+  },
+  "notes": [
+    {
+      "id": "8cb95ad5-5346-4f19-bf77-526108e40901",
+      "page": 1,
+      "quote": "Read for the work a passage performs.",
+      "rects": [
+        {
+          "x": 0.0915032679738562,
+          "y": 0.6237373737373737,
+          "w": 0.2719764705882353,
+          "h": 0.015151515151515152
+        }
+      ],
+      "color": "green",
+      "mark": "highlight",
+      "text": "**A question to carry**\n\nWhat is this passage doing for the argument?",
+      "source": "user",
+      "collapsed": false,
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "8cb95ad5-5346-4f19-bf77-526108e40902",
+      "page": 1,
+      "quote": "Keep the evidence beside the inference.",
+      "rects": [
+        {
+          "x": 0.5228758169934641,
+          "y": 0.7184343434343434,
+          "w": 0.28028823529411767,
+          "h": 0.015151515151515152
+        }
+      ],
+      "color": "yellow",
+      "mark": "highlight",
+      "text": "**Evidence and inference**\n\nWhich sentence would I cite to justify my reading?",
+      "source": "user",
+      "collapsed": false,
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-01T00:00:00Z"
+    }
+  ]
+}
