@@ -59,7 +59,13 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMenu()
-        let web = WKWebView(frame: .zero)
+        let configuration = WKWebViewConfiguration()
+        if ProcessInfo.processInfo.environment["MARGINALIA_SMOKE_TEST"] == "1" {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.marginaliaErrors=[]; window.addEventListener('error', e => window.marginaliaErrors.push(e.message || e.target?.src || 'error'), true); window.addEventListener('unhandledrejection', e => window.marginaliaErrors.push(String(e.reason)));",
+                injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        let web = WKWebView(frame: .zero, configuration: configuration)
         web.navigationDelegate = self
         web.uiDelegate = self
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1250, height: 850),
@@ -202,6 +208,8 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
                 webView.evaluateJavaScript("""
                     JSON.stringify({
                       title: document.title,
+                      body: document.body.innerText.slice(0, 220),
+                      errors: window.marginaliaErrors,
                       reader: !!document.querySelector('.paper canvas'),
                       text: !!document.querySelector('.textLayer span'),
                       folder: !!document.querySelector('button[aria-label="New folder"],button[aria-label="新建文件夹"]')
