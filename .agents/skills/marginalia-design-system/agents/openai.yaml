@@ -1,0 +1,4 @@
+interface:
+  display_name: "Marginalia Design System"
+  short_description: "Design and verify the Marginalia reading experience"
+  default_prompt: "Apply the Marginalia design system to the reader change."

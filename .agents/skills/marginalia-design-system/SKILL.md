@@ -1,0 +1,14 @@
+---
+name: marginalia-design-system
+description: Design and verify Marginalia reader, library, and reading interactions. Use for changes to the PDF workspace, selection translation, annotations, or application styling.
+---
+
+# Marginalia design system
+
+Use the [design specification](../../../docs/design.md) for tokens, alignment, interaction, and verification. Start from the paper and preserve its original layout.
+
+- Pin translation to a real selection. Flip or clamp it within the viewport, cancel obsolete streams, and preserve pinned content during scroll. Keep the selected passage visible whenever space permits.
+- Align notes to page coordinates. Flow overlapping notes down the outer margin with a leader and offer a reversible hide action. Keep user notes and generated text distinguishable.
+- Prefer typography, paper, and thin rules. Use the colored annotation marks as visual signals and preserve the focus outline.
+- Check actual reader screenshots at 1440×1000 and 1280×800, then narrow the viewport. Exercise keyboard and pointer reading, the three themes, and both UI languages. Verify a sample annotation after zooming and reopening.
+- Keep live canvas and text layers near the viewport. Check a long PDF with more than one open tab before changing rendering, caching, or scroll restoration.
