@@ -1,6 +1,7 @@
 import AppKit
 import Security
-import WebKit
+import UniformTypeIdentifiers
+@preconcurrency import WebKit
 
 let keychainService = "com.marginalia.reader.api"
 
@@ -47,7 +48,7 @@ if CommandLine.arguments.dropFirst().first == "--keychain" {
     handleKeychain(CommandLine.arguments)
 }
 
-final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKDownloadDelegate {
+final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private var window: NSWindow?
     private var webView: WKWebView?
     private var origin: URL?
@@ -60,6 +61,7 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         installMenu()
         let web = WKWebView(frame: .zero)
         web.navigationDelegate = self
+        web.uiDelegate = self
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1250, height: 850),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
@@ -165,6 +167,19 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
             return
         }
         decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        guard frame.isMainFrame, let window else { completionHandler(nil); return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.allowedContentTypes = [.pdf]
+        panel.beginSheetModal(for: window) { response in
+            completionHandler(response == .OK ? panel.urls : nil)
+        }
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {

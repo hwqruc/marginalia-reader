@@ -27,16 +27,16 @@ mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources" "$work/Marginalia.i
 cp desktop/Info.plist "$stage/Contents/Info.plist"
 cp LICENSE "$stage/Contents/Resources/LICENSE"
 mv "$work/runtime/marginalia-service" "$stage/Contents/Resources/service"
-swiftc -O -module-cache-path "$work/swift-cache" -target "$arch-apple-macosx13.0" \
+swiftc -O -module-cache-path "${MARGINALIA_SWIFT_CACHE:-$work/swift-cache}" -target "$arch-apple-macosx13.0" \
     desktop/Marginalia.swift -o "$stage/Contents/MacOS/Marginalia"
 for size in 16 32 128 256 512; do
-    magick -background none -density 1536 assets/marginalia.svg -resize "${size}x${size}" \
-        "$work/Marginalia.iconset/icon_${size}x${size}.png"
+    magick -background none -density 512 assets/marginalia.svg -resize "${size}x${size}" \
+        -strip "PNG32:$work/Marginalia.iconset/icon_${size}x${size}.png"
     doubled=$((size * 2))
-    magick -background none -density 1536 assets/marginalia.svg -resize "${doubled}x${doubled}" \
-        "$work/Marginalia.iconset/icon_${size}x${size}@2x.png"
+    magick -background none -density 512 assets/marginalia.svg -resize "${doubled}x${doubled}" \
+        -strip "PNG32:$work/Marginalia.iconset/icon_${size}x${size}@2x.png"
 done
-iconutil -c icns "$work/Marginalia.iconset" -o "$stage/Contents/Resources/Marginalia.icns"
+"$python" desktop/icon.py "$work/Marginalia.iconset" "$stage/Contents/Resources/Marginalia.icns"
 codesign --force --sign - "$stage"
 codesign --verify --deep --strict "$stage"
 if [[ -e "$app" ]]; then
