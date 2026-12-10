@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 const model = 'http://127.0.0.1:8766/v1'
 async function configure(page: Page, modelId = 'fixture') {
   await page.getByRole('button', {name:'Settings',exact:true}).first().click()
+  await page.getByRole('combobox',{name:'AI provider',exact:true}).selectOption('custom')
   await page.getByLabel('API base URL').fill(model)
   await page.getByLabel('Model ID').fill(modelId)
   await page.getByRole('button', {name:'Save',exact:true}).click()
@@ -90,6 +91,10 @@ test('cancel obsolete work and keep reading after an upstream error', async ({pa
 
 test('batch import, duplicate detection, tabs, metadata, search and localization', async ({page}) => {
   await page.goto('/')
+  await page.getByRole('button',{name:'New folder',exact:true}).click()
+  await page.getByLabel('Folder name',{exact:true}).fill('Browser imports')
+  await page.getByRole('button',{name:'Create',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Browser imports',exact:true})).toBeVisible()
   const file = readFileSync(resolve('../assets/reading-as-a-method.pdf'))
   const appendix = Buffer.concat([file,Buffer.from('\n% importer fixture\n')])
   const second = Buffer.concat([file,Buffer.from('\n% another importer fixture\n')])
@@ -99,7 +104,9 @@ test('batch import, duplicate detection, tabs, metadata, search and localization
     {name:'duplicate.pdf',mimeType:'application/pdf',buffer:second},
   ])
   await expect(page.locator('.tab')).toHaveCount(3)
-  await expect(page.locator('.library-paper')).toHaveCount(3)
+  await expect(page.locator('.library-paper')).toHaveCount(2)
+  await expect(page.getByRole('status')).toContainText('Saved to the library')
+  await page.getByRole('button',{name:/All papers/}).click()
   await page.getByRole('button',{name:'Paper details'}).click()
   await page.getByLabel('Title',{exact:true}).fill('Field notes on methods')
   await page.getByLabel('Collection path').fill('Projects/Methods')

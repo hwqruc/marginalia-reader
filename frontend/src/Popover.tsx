@@ -3,7 +3,7 @@ import { ArrowRight, AudioLines, Copy, GripVertical, Highlighter, Languages, Loa
   RotateCcw, ScanText, Settings2, StickyNote, Underline, X } from 'lucide-react'
 import { translate } from './api'
 import { placePopover } from './pdf'
-import { colors, type Capture, type Color, type Mode, type Settings } from './types'
+import { colors, modelReady, type Capture, type Color, type Mode, type Settings } from './types'
 import { copy, IconButton } from './UI'
 import type { T } from './i18n'
 
@@ -25,7 +25,7 @@ export default function Popover({ capture, title, settings, t, pinned, setPinned
   const [output, setOutput] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const ready = Boolean(settings.base && settings.model)
+  const ready = modelReady(settings)
   const label = request?.mode ?? (request ? settings.style : 'academic')
 
   useLayoutEffect(() => {

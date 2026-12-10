@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import json
 import os
 from contextlib import asynccontextmanager
@@ -9,12 +10,13 @@ from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .model import MODES, completion, endpoint
-from .store import ID_PATTERN, PDF_DIR, ROOT, add_paper, db, init, now, paper_dict, preferences
+from . import credentials
+from .model import MODES, PRESETS, completion, endpoint
+from .store import ID_PATTERN, PDF_DIR, ROOT, add_paper, db, init, normalize_folder, now, paper_dict, preferences, save_folder
 
 MAX_PDF = 180 * 1024 * 1024
 ORIGINS = {"http://127.0.0.1:8765", "http://localhost:8765", "http://127.0.0.1:5173", "http://localhost:5173"}
@@ -23,9 +25,9 @@ ORIGINS = {"http://127.0.0.1:8765", "http://localhost:8765", "http://127.0.0.1:5
 @asynccontextmanager
 async def lifespan(application):
     init()
-    application.state.key = os.environ.get("MARGINALIA_API_KEY", "")
+    application.state.keys = {}
     yield
-    application.state.key = ""
+    application.state.keys.clear()
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -34,15 +36,23 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost
 
 @app.middleware("http")
 async def browser_boundary(request, call_next):
+    desktop = os.environ.get("MARGINALIA_DESKTOP_TOKEN", "")
+    if desktop and request.url.path != "/desktop/start" and not hmac.compare_digest(
+        request.cookies.get("marginalia_desktop", "").encode(), desktop.encode()
+    ):
+        return JSONResponse({"detail": "Desktop session required"}, 403)
     if request.url.path.startswith("/api/"):
         origin = request.headers.get("origin")
-        if (origin and origin not in ORIGINS) or request.headers.get("sec-fetch-site") == "cross-site":
+        origins = {*ORIGINS, request.url.scheme + "://" + request.url.netloc} if desktop else ORIGINS
+        if (origin and origin not in origins) or request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "Untrusted origin"}, 403)
         if request.method not in {"GET", "HEAD"} and request.headers.get("x-marginalia") != "local":
             return JSONResponse({"detail": "Local client header required"}, 403)
         if request.method in {"POST", "PATCH", "PUT"} and request.url.path != "/api/papers":
             length = request.headers.get("content-length", "")
-            if not length.isdecimal() or int(length) > 512_000:
+            if (length and (not length.isdecimal() or int(length) > 512_000)) or (
+                not length and len(await request.body()) > 512_000
+            ):
                 return JSONResponse({"detail": "JSON body too large or length missing"}, 413)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -79,7 +89,13 @@ class Settings(StrictModel):
     tokens: int = Field(ge=32, le=16000)
     timeout: int = Field(ge=3, le=120)
     prompt: str = Field(max_length=3000)
+    provider: Literal["off", "openai", "deepseek", "kimi", "custom"] = "custom"
     key: str | None = Field(default=None, max_length=3000, repr=False)
+    remember: bool = False
+
+
+class FolderInput(StrictModel):
+    path: str = Field(min_length=1, max_length=300)
 
 
 class Metadata(StrictModel):
@@ -102,6 +118,7 @@ class PaperPatch(StrictModel):
     tags: list[str] = Field(default_factory=list, max_length=40)
     favorite: bool = False
     page: int = Field(default=1, ge=1)
+    offset: float = Field(default=0, ge=0, le=1)
     status: Literal["unread", "reading", "finished"] = "unread"
 
 
@@ -149,6 +166,22 @@ def papers():
         return [paper_dict(row) for row in connection.execute("SELECT * FROM papers ORDER BY opened DESC, added DESC")]
 
 
+@app.get("/api/folders")
+def folders():
+    with db() as connection:
+        return [row["path"] for row in connection.execute("SELECT path FROM folders ORDER BY path")]
+
+
+@app.post("/api/folders")
+def create_folder(body: FolderInput):
+    path = normalize_folder(body.path)
+    if not path or any(part in {".", ".."} for part in path.split("/")):
+        raise HTTPException(422, "Enter a valid folder name")
+    with db() as connection:
+        save_folder(connection, path)
+        return [row["path"] for row in connection.execute("SELECT path FROM folders ORDER BY path")]
+
+
 @app.post("/api/papers")
 async def upload(request: Request):
     if request.headers.get("content-type") != "application/pdf":
@@ -156,6 +189,7 @@ async def upload(request: Request):
     try:
         values = json.loads(request.headers["x-paper-metadata"])
         fields = Metadata.model_validate(values).model_dump()
+        fields["folder"] = normalize_folder(fields["folder"])
     except (KeyError, ValueError):
         raise HTTPException(422, "Invalid PDF metadata") from None
     digest = hashlib.sha256()
@@ -177,10 +211,17 @@ async def upload(request: Request):
             raise HTTPException(415, "Unrecognized PDF")
         paper_id = digest.hexdigest()
         target = PDF_DIR / f"{paper_id}.pdf"
-        os.replace(temporary, target)
-        with db() as connection:
-            add_paper(connection, {**fields, "id": paper_id, "title": fields["title"] or fields["filename"]})
-            return get_paper(connection, paper_id)
+        try:
+            with db() as connection:
+                if not target.exists():
+                    os.replace(temporary, target)
+                existed = connection.execute("SELECT 1 FROM papers WHERE id = ?", (paper_id,)).fetchone()
+                save_folder(connection, fields["folder"])
+                add_paper(connection, {**fields, "id": paper_id,
+                                       "title": fields["title"] or fields["filename"], "status": "reading"})
+                return {**get_paper(connection, paper_id), "alreadySaved": bool(existed)}
+        except OSError:
+            raise HTTPException(507, "The library could not write the PDF to disk.") from None
     finally:
         if temporary:
             temporary.unlink(missing_ok=True)
@@ -201,6 +242,9 @@ def patch_paper(paper_id: str, body: PaperPatch):
         if "page" in fields:
             fields["page"] = min(fields["page"], paper["pages"])
             fields["opened"] = now()
+        if "folder" in fields:
+            fields["folder"] = normalize_folder(fields["folder"])
+            save_folder(connection, fields["folder"])
         if "tags" in fields:
             fields["tags"] = json.dumps(fields["tags"])
         if fields:
@@ -242,25 +286,56 @@ def delete_note(paper_id: str, note_id: UUID):
     return {"ok": True}
 
 
+def settings_view(request, settings):
+    base = settings["base"]
+    stored = credentials.read(base) if base else ""
+    session = request.app.state.keys.get(base, os.environ.get("MARGINALIA_API_KEY", ""))
+    return {**settings, "hasKey": bool(stored or session), "keySaved": bool(stored),
+            "canRemember": credentials.available()}
+
+
 @app.get("/api/settings")
 def get_settings(request: Request):
     with db() as connection:
-        return {**preferences(connection), "hasKey": bool(request.app.state.key)}
+        return settings_view(request, preferences(connection))
 
 
 @app.put("/api/settings")
 def set_settings(request: Request, body: Settings):
-    if body.base:
-        endpoint(body.base)
+    settings = body.model_dump(exclude={"key", "remember"})
+    if body.provider in PRESETS:
+        base, model = PRESETS[body.provider]
+        settings.update(base=base, model=body.model.strip() or model)
+    elif body.provider == "off":
+        settings.update(base="", model="")
+    base = settings["base"].rstrip("/")
+    settings["base"] = base
+    if base:
+        endpoint(base)
+    if body.key is not None and base:
+        key = body.key.strip()
+        try:
+            if body.remember or not key:
+                credentials.write(base, key)
+            elif credentials.read(base):
+                credentials.write(base, "")
+        except RuntimeError:
+            raise HTTPException(503, "macOS Keychain could not save or remove the key.") from None
+        request.app.state.keys[base] = key
     with db() as connection:
-        previous = preferences(connection)
-        settings = body.model_dump(exclude={"key"})
         connection.execute("INSERT OR REPLACE INTO preferences VALUES (1, ?)", (json.dumps(settings),))
-    if body.key is not None:
-        request.app.state.key = body.key
-    elif previous["base"] != body.base:
-        request.app.state.key = ""
-    return {**settings, "hasKey": bool(request.app.state.key)}
+    return settings_view(request, settings)
+
+
+@app.get("/desktop/start", include_in_schema=False)
+def desktop_start(request: Request):
+    desktop = os.environ.get("MARGINALIA_DESKTOP_TOKEN", "")
+    supplied = request.headers.get("X-Marginalia-Desktop", "")
+    if not desktop or not hmac.compare_digest(supplied.encode(), desktop.encode()):
+        raise HTTPException(403, "Desktop session required")
+    result = RedirectResponse("/", status_code=303, headers={"Cache-Control":"no-store"})
+    result.set_cookie("marginalia_desktop", desktop, httponly=True, samesite="strict")
+    return result
 
 
 def stream(request, body, probe=False):
@@ -270,10 +345,13 @@ def stream(request, body, probe=False):
         raise HTTPException(409, "Configure a model to translate")
     if body.mode and body.mode not in MODES:
         raise HTTPException(400, "Unknown reading action")
-    return StreamingResponse(
-        completion(settings, request.app.state.key, body.model_dump(), body.refresh, probe),
-        media_type="application/x-ndjson",
-    )
+    base = settings["base"]
+    key = (request.app.state.keys[base] if base in request.app.state.keys else
+           credentials.read(base) or os.environ.get("MARGINALIA_API_KEY", ""))
+    if settings["provider"] in PRESETS and not key:
+        raise HTTPException(409, "Add an API key for the selected provider.")
+    return StreamingResponse(completion(settings, key, body.model_dump(), body.refresh, probe),
+                             media_type="application/x-ndjson")
 
 
 @app.post("/api/translate")

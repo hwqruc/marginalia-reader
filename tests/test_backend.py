@@ -68,9 +68,9 @@ def test_local_boundary_and_invalid_upload(client):
 
 
 def config(client, **kwargs):
-    defaults = {key:value for key,value in client.get("/api/settings").json().items() if key != "hasKey"}
+    defaults = {key:value for key,value in client.get("/api/settings").json().items() if key not in {"hasKey", "canRemember", "keySaved"}}
     return client.put("/api/settings", headers=LOCAL, json={
-        **defaults,"base":"https://fixture.invalid/v1","model":"fixture",**kwargs})
+        **defaults,"provider":"custom","base":"https://fixture.invalid/v1","model":"fixture",**kwargs})
 
 
 def test_stream_cache_and_credential_exclusion(client):
@@ -112,3 +112,29 @@ def test_backup_and_restore_with_no_cache_or_overwrite(client, tmp_path):
         assert connection.execute("SELECT COUNT(*) FROM cache").fetchone() == (0,)
     with pytest.raises(FileExistsError):
         restore(archive, destination)
+
+
+def test_create_empty_folder_and_save_pdf_to_it(client):
+    assert client.post("/api/folders", headers=LOCAL, json={"path":" Reading / Methods "}).json() == [
+        "Reading", "Reading/Methods"]
+    content = (ROOT / "assets/reading-as-a-method.pdf").read_bytes()
+    headers = {**LOCAL, "Content-Type":"application/pdf", "X-Paper-Metadata":json.dumps(
+        {"title":"Fixture","pages":4,"folder":"Reading/Methods"})}
+    response = client.post("/api/papers", headers=headers, content=content)
+    assert response.json()["folder"] == "Reading/Methods"
+    assert not response.json()["alreadySaved"]
+    assert client.post("/api/papers", headers=headers, content=content).json()["alreadySaved"]
+    assert client.get("/api/folders").json() == ["Reading", "Reading/Methods"]
+
+
+def test_provider_key_only_resolves_preset_and_keeps_key_out_of_response(client, monkeypatch):
+    vault = {}
+    monkeypatch.setattr("backend.credentials.available", lambda: True)
+    monkeypatch.setattr("backend.credentials.read", lambda base: vault.get(base, ""))
+    monkeypatch.setattr("backend.credentials.write", lambda base, key: vault.update({base:key}))
+    response = config(client, provider="deepseek", model="", base="", key="fixture-key", remember=True)
+    assert response.status_code == 200
+    assert response.json()["model"] == "deepseek-flash"
+    assert response.json()["keySaved"]
+    assert "fixture-key" not in response.text
+    assert client.get("/api/settings").json()["keySaved"]

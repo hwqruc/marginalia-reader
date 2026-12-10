@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { BookOpen, ChevronDown, ChevronUp, Link2, Pencil, Trash2 } from 'lucide-react'
 import Markdown from 'react-markdown'
 import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
@@ -36,7 +36,36 @@ export function NoteEntry({ note, t, selected, edit, remove, collapse, locate, s
   </article>
 }
 
-export default function Page({ doc, number, width, initialRatio, root, notes, margins, selected, t, edit, remove, collapse, locate }:
+type Visible = (visible: boolean) => void
+const observers = new WeakMap<HTMLElement, {
+  observer: IntersectionObserver
+  handlers: Map<Element, Visible>
+}>()
+
+function watchPage(root: HTMLElement, page: HTMLElement, handler: Visible) {
+  let entry = observers.get(root)
+  if (!entry) {
+    const handlers = new Map<Element, Visible>()
+    const observer = new IntersectionObserver((changes) => {
+      for (const change of changes) handlers.get(change.target)?.(change.isIntersecting)
+    }, {root, rootMargin:'780px 0px'})
+    entry = {observer, handlers}
+    observers.set(root, entry)
+  }
+  const {observer, handlers} = entry
+  handlers.set(page,handler)
+  observer.observe(page)
+  return () => {
+    observer.unobserve(page)
+    handlers.delete(page)
+    if (!handlers.size) {
+      observer.disconnect()
+      observers.delete(root)
+    }
+  }
+}
+
+const Page = memo(function Page({ doc, number, width, initialRatio, root, notes, margins, selected, t, edit, remove, collapse, locate }:
   {doc: PDFDocumentProxy; number: number; width: number; initialRatio: number;
     root: HTMLElement; notes: Note[]; margins: boolean; selected: string; t: T;
     edit: (note: Note) => void; remove: (note: Note) => void; collapse: (note: Note) => void; locate: (note: Note) => void}) {
@@ -52,11 +81,7 @@ export default function Page({ doc, number, width, initialRatio, root, notes, ma
   useEffect(() => {
     const observed = outer.current
     if (!observed) return
-    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), {
-      root, rootMargin: '780px 0px',
-    })
-    observer.observe(observed)
-    return () => observer.disconnect()
+    return watchPage(root, observed, setNear)
   }, [root])
 
   useEffect(() => {
@@ -94,8 +119,8 @@ export default function Page({ doc, number, width, initialRatio, root, notes, ma
     }
   }, [doc, near, number, width])
 
-  const written = notes.filter((note) => note.text)
-    .sort((a,b) => (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0))
+  const written = useMemo(() => notes.filter((note) => note.text)
+    .sort((a,b) => (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0)), [notes])
   useLayoutEffect(() => {
     const container = margin.current
     if (!container || !near || !margins) return
@@ -146,4 +171,6 @@ export default function Page({ doc, number, width, initialRatio, root, notes, ma
         </div>)}
     </div>}
   </section>
-}
+})
+
+export default Page

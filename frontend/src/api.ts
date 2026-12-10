@@ -23,8 +23,10 @@ type Metadata = Pick<Paper, 'title' | 'author' | 'year' | 'doi' | 'folder' | 'ta
 
 export const api = {
   papers: () => json<Paper[]>('/papers'),
+  folders: () => json<string[]>('/folders'),
+  createFolder: (path: string) => json<string[]>('/folders','POST',{path}),
   patch: (id: string, patch: Partial<Paper>) => json<Paper>('/papers/' + id, 'PATCH', patch),
-  async upload(file: File, metadata: Metadata): Promise<Paper> {
+  async upload(file: File, metadata: Metadata): Promise<Paper & {alreadySaved: boolean}> {
     const header = JSON.stringify(metadata).replace(/[^\x20-\x7e]/g,
       (letter) => '\\u' + letter.charCodeAt(0).toString(16).padStart(4, '0'))
     const response = await request('/papers', {
@@ -36,9 +38,11 @@ export const api = {
   saveNote: (paper: string, note: Note) => json<Note>(`/papers/${paper}/notes/${note.id}`, 'PUT', note),
   deleteNote: (paper: string, note: string) => json(`/papers/${paper}/notes/${note}`, 'DELETE'),
   settings: () => json<Settings>('/settings'),
-  saveSettings: (settings: Settings & {key?: string}) => {
-    const data: Partial<Settings> & {key?: string} = {...settings}
+  saveSettings: (settings: Settings & {key?: string; remember?: boolean}) => {
+    const data: Partial<Settings> & {key?: string; remember?: boolean} = {...settings}
     delete data.hasKey
+    delete data.canRemember
+    delete data.keySaved
     return json<Settings>('/settings', 'PUT', data)
   },
 }

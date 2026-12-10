@@ -8,6 +8,12 @@ from fastapi import HTTPException
 
 from .store import db, now
 
+PRESETS = {
+    "openai": ("https://api.openai.com/v1", "gpt-5-mini"),
+    "deepseek": ("https://api.deepseek.com", "deepseek-flash"),
+    "kimi": ("https://api.moonshot.cn/v1", "moonshot-v1-8k"),
+}
+
 MODES = {
     "literal": "Translate closely while preserving syntax where possible.",
     "academic": "Translate in natural scholarly prose. Preserve the author's claim, hedging and scope.",
@@ -60,6 +66,12 @@ async def completion(settings, key, body, refresh=False, probe=False):
     ]
     payload = {"model": settings["model"], "stream": True, "messages": messages,
                "temperature": settings["temperature"], "max_tokens": 50 if probe else settings["tokens"]}
+    if settings["provider"] == "openai" and settings["model"].startswith("gpt-5"):
+        payload.pop("temperature")
+        payload["max_completion_tokens"] = payload.pop("max_tokens")
+        payload["reasoning_effort"] = "minimal"
+    if settings["provider"] == "deepseek" and settings["model"] in {"deepseek-flash", "deepseek-v4-pro"}:
+        payload["thinking"] = {"type": "disabled"}
     cache_id = hashlib.sha256(json.dumps([url, payload], sort_keys=True).encode()).hexdigest()
     if not (refresh or probe):
         with db() as connection:

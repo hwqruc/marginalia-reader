@@ -12,7 +12,7 @@ PDF_DIR = DATA / "pdf"
 ID_PATTERN = re.compile(r"[a-f0-9]{64}")
 
 DEFAULT_SETTINGS = {"language": "en", "target": "Simplified Chinese", "theme": "light",
-                    "auto": True, "style": "academic", "base": "", "model": "",
+                    "auto": True, "style": "academic", "base": "", "model": "", "provider": "off",
                     "temperature": 0.2, "tokens": 1800, "timeout": 35, "prompt": ""}
 
 
@@ -51,9 +51,17 @@ def init():
             );
             CREATE INDEX IF NOT EXISTS annotations_paper ON annotations (paper);
             CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS folders (path TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS cache (id TEXT PRIMARY KEY, value TEXT NOT NULL, created TEXT NOT NULL);
-            PRAGMA user_version = 1;
         """)
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if version < 2:
+            columns = [column[1] for column in connection.execute("PRAGMA table_info(papers)")]
+            if "offset" not in columns:
+                connection.execute("ALTER TABLE papers ADD COLUMN offset REAL NOT NULL DEFAULT 0")
+            connection.execute("PRAGMA user_version = 2")
+        for row in connection.execute("SELECT DISTINCT folder FROM papers WHERE folder != ''").fetchall():
+            save_folder(connection, normalize_folder(row["folder"]))
     os.chmod(DATA / "library.sqlite3", 0o600)
     if os.environ.get("MARGINALIA_SKIP_SAMPLE") != "1":
         seed()
@@ -68,6 +76,7 @@ def seed():
             return
         if not target.exists():
             target.write_bytes(file.read_bytes())
+        save_folder(connection, manifest["paper"]["folder"])
         add_paper(connection, manifest["paper"])
         connection.executemany("INSERT INTO annotations VALUES (?, ?, ?)",
                                [(note["id"], manifest["paper"]["id"], json.dumps(note)) for note in manifest["notes"]])
@@ -87,4 +96,17 @@ def paper_dict(row):
 
 def preferences(connection):
     row = connection.execute("SELECT data FROM preferences WHERE id = 1").fetchone()
-    return {**DEFAULT_SETTINGS, **(json.loads(row[0]) if row else {})}
+    stored = json.loads(row[0]) if row else {}
+    if "provider" not in stored and stored.get("base"):
+        stored["provider"] = "custom"
+    return {**DEFAULT_SETTINGS, **stored}
+
+
+def normalize_folder(path):
+    return "/".join(part.strip() for part in path.split("/") if part.strip())
+
+
+def save_folder(connection, path):
+    parts = path.split("/") if path else []
+    connection.executemany("INSERT OR IGNORE INTO folders VALUES (?)",
+                           [("/".join(parts[:index]),) for index in range(1, len(parts) + 1)])

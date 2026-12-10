@@ -15,9 +15,15 @@
 - 拖拽和批量导入、按哈希去重、多标签页、PDF 目录、文内搜索、缩放和阅读页码恢复。
 - 选区触发上下文翻译，支持流式输出、本地缓存和取消。悬浮窗可固定、拖动、缩放。
 - 五色高光、下划线、与原文关联的 Markdown 页边笔记。支持导出 Markdown，并标记保存下来的 AI 内容。
-- 文献元数据、分类、标签、收藏、中英文界面，以及明亮、护眼和深色主题。
+- 文献元数据、可新建的多级文件夹、导入到选中文件夹、标签、收藏、中英文界面，以及明亮、护眼和深色主题。
 
-## 本地运行
+## 下载 macOS 版
+
+下载 [Marginalia（Apple 芯片）](https://github.com/hwqruc/marginalia-reader/releases/download/v0.1.1-preview.1/Marginalia-macOS-arm64.zip)，解压后在 Finder 双击 **Marginalia.app**。应用会打开独立窗口，内置本地服务。预览版使用临时签名。如果 macOS 拦截从浏览器下载的应用，首次尝试打开后，可在 **系统设置 → 隐私与安全性 → 仍要打开**中放行。
+
+桌面版文献库保存在 `~/Library/Application Support/Marginalia`。浏览器预览版使用独立目录。可在首次启动桌面版前，将旧文献库备份并恢复到桌面版的数据位置。
+
+## 从源码运行
 
 准备 Node.js 22.13+ 和 Python 3.11+。
 
@@ -36,13 +42,13 @@ python scripts/start.py
 
 ## 翻译
 
-在设置里填写兼容 Chat Completions 的基础地址、模型 ID，以及服务商要求的会话密钥。本地 Ollama 可使用 `http://localhost:11434/v1` 和已安装的模型。兼容的云端地址使用 HTTPS。测试连接后，在 PDF 上选中文字即可开始。端到端测试使用模拟模型，实际译文取决于配置的服务。
+在设置中选择 OpenAI、DeepSeek 或 Kimi，填写该服务商的 API Key。桌面版可将密钥保存在 macOS 钥匙串。自定义服务的地址和模型可以在高级设置中填写。本地 Ollama 可使用 `http://localhost:11434/v1` 和已安装的模型。兼容的云端地址使用 HTTPS。测试连接后，在 PDF 上选中文字即可开始。端到端测试使用模拟模型，实际译文取决于配置的服务。
 
 按 **H** 高光、**N** 创建批注、**Esc** 关闭浮层，按 **Cmd/Ctrl+F** 搜索。双击单词可查看语境释义。
 
 ## 数据与隐私
 
-FastAPI 仅监听本机回环地址，使用 `data/` 下的 SQLite 和 PDF 文件夹。React 和 PDF.js 在本机渲染。应用保留原始文件字节，密钥只存于本次服务器会话的内存。配置 AI 后，模型请求会向所选服务发送选区、篇名和邻近文本。阅读与标注可离线完成。
+FastAPI 仅监听本机回环地址，使用 `data/` 下的 SQLite 和 PDF 文件夹。React 和 PDF.js 在本机渲染。应用保留原始文件字节，浏览器预览版的密钥保存在会话内存，macOS 桌面版可通过钥匙串持久保存。配置 AI 后，模型请求会向所选服务发送选区、篇名和邻近文本。阅读与标注可离线完成。
 
 ```bash
 python -m backend.backup save library.zip
@@ -53,6 +59,6 @@ python -m backend.backup restore library.zip ./restored-library
 
 ## 路线图
 
-后续包括 OCR、手绘、引文交换、可复用 Prompt、术语库、原生模型适配、多模态解释、研究工作台和桌面封装。详见[实施记录](docs/implementation.md)及[设计规范](docs/design.md)。
+后续包括 OCR、手绘、引文交换、可复用 Prompt、术语库、原生模型适配、多模态解释、研究工作台和其他平台的桌面封装。详见[实施记录](docs/implementation.md)及[设计规范](docs/design.md)。
 
 [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [MIT 协议](LICENSE)

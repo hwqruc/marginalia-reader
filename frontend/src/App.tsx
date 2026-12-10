@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowDownWideNarrow, BookOpen, CircleCheck, Clock3, FileText, Folder, HardDrive,
+  ArrowDownWideNarrow, BookOpen, CircleCheck, Clock3, FileText, Folder, FolderPlus, HardDrive,
   Languages, LibraryBig, PanelLeft, Plus, Search, Settings2, Star, X,
 } from 'lucide-react'
 import { api } from './api'
-import { Preferences } from './Forms'
+import { FolderEditor, Preferences } from './Forms'
 import { translator } from './i18n'
 import { inspect } from './pdf'
 import Reader from './Reader'
-import { defaults, type Paper, type Settings } from './types'
+import { defaults, modelReady, type Paper, type Settings } from './types'
 import { IconButton } from './UI'
 
 type Filter = 'all' | 'recent' | 'favorites' | `folder:${string}`
@@ -23,6 +23,9 @@ function localSession() {
 
 export default function App() {
   const [papers, setPapers] = useState<Paper[]>([])
+  const [savedFolders, setSavedFolders] = useState<string[]>([])
+  const [folderParent, setFolderParent] = useState<string | null>(null)
+  const [importErrors, setImportErrors] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
   const [session, setSession] = useState(localSession)
   const [settings, setSettings] = useState<Settings>(defaults)
@@ -38,7 +41,7 @@ export default function App() {
   const input = useRef<HTMLInputElement>(null)
   const timer = useRef(0)
   const dragDepth = useRef(0)
-  const lastPages = useRef(new Map<string, number>())
+  const lastPages = useRef(new Map<string, {page:number;offset:number}>())
   const dragFiles = useRef(false)
   const t = useMemo(() => translator(settings.language), [settings.language])
 
@@ -49,9 +52,9 @@ export default function App() {
 
   useEffect(() => {
     let live = true
-    void Promise.all([api.papers(),api.settings()]).then(([all, config]) => {
+    void Promise.all([api.papers(),api.settings(),api.folders()]).then(([all, config, folders]) => {
       if (!live) return
-      setPapers(all); setSettings(config)
+      setPapers(all); setSettings(config); setSavedFolders(folders)
       setSession((current) => {
         const tabs = current.tabs.filter((id) => all.some((paper) => paper.id === id))
         if (!current.initialized && all.length) tabs.push(all[0].id)
@@ -70,8 +73,8 @@ export default function App() {
 
   const active = papers.find((paper) => paper.id === session.active)
   const activeId = active?.id
-  const reportPage = useCallback((number: number) => {
-    if (activeId) lastPages.current.set(activeId, number)
+  const reportPage = useCallback((number: number, offset: number) => {
+    if (activeId) lastPages.current.set(activeId, {page:number,offset})
     setPage(number)
   }, [activeId])
   const update = useCallback(async (id: string, fields: Partial<Paper>) => {
@@ -87,7 +90,7 @@ export default function App() {
   function persistActive() {
     if (!active) return
     const position = lastPages.current.get(active.id)
-    if (position && position !== active.page) void update(active.id,{page:position}).catch(() => toast(t('unsaved')))
+    if (position && (position.page !== active.page || position.offset !== active.offset)) void update(active.id,position).catch(() => toast(t('unsaved')))
   }
 
   function open(paper: Paper) {
@@ -96,7 +99,8 @@ export default function App() {
       tabs:current.tabs.includes(paper.id) ? current.tabs : [...current.tabs,paper.id], active:paper.id, initialized:true,
     }))
     if (innerWidth <= 760) setLibrary(false)
-    const fields: Partial<Paper> = {page:lastPages.current.get(paper.id) ?? paper.page}
+    const position = lastPages.current.get(paper.id) ?? {page:paper.page,offset:paper.offset}
+    const fields: Partial<Paper> = {...position}
     if (paper.status === 'unread') fields.status = 'reading'
     void update(paper.id,fields).catch(() => toast(t('unsaved')))
   }
@@ -113,33 +117,40 @@ export default function App() {
   async function importFiles(files: File[]) {
     if (uploading || !files.length) return
     setUploading(true)
-    const imported: Paper[] = []
+    const target = filter.startsWith('folder:') ? filter.slice(7) : ''
+    setImportErrors([])
+    const imported: (Paper & {alreadySaved: boolean})[] = []
     const failures: string[] = []
     try {
       for (const file of files) {
         try {
           const metadata = await inspect(file)
-          imported.push(await api.upload(file,metadata))
-        } catch {failures.push(file.name)}
+          imported.push(await api.upload(file,{...metadata,folder:target}))
+        } catch (error) {
+          failures.push(file.name + (error instanceof Error ? ' — ' + error.message : ''))
+        }
       }
       if (imported.length) {
         persistActive()
+        setQuery('')
+        if (!target || imported.some((paper) => paper.folder !== target)) setFilter('all')
+        toast(t(imported.every((paper) => paper.alreadySaved) ? 'importDuplicate' : 'importSaved'))
         setPapers((current) => Array.from(new Map([...current,...imported].map((paper) => [paper.id,paper])).values()))
         setSession((current) => ({tabs:[...new Set([...current.tabs,...imported.map((paper) => paper.id)])],
           active:imported.at(-1)!.id,initialized:true}))
       }
-      if (failures.length) toast(t('loadError') + ' ' + failures.join(', '))
+      setImportErrors(failures)
     } finally {setUploading(false)}
   }
 
-  async function saveSettings(next: Settings & {key?:string}) {
+  async function saveSettings(next: Settings & {key?:string;remember?:boolean}) {
     setSettings(await api.saveSettings(next))
   }
 
-  const folders = [...new Set(papers.flatMap((paper) => {
+  const folders = [...new Set([...savedFolders,...papers.flatMap((paper) => {
     const path = paper.folder.split('/').map((part) => part.trim()).filter(Boolean)
     return path.map((_, index) => path.slice(0,index+1).join('/'))
-  }))].sort()
+  })])].sort()
   const needle = query.trim().toLocaleLowerCase()
   const shown = papers.filter((paper) => {
     if (filter === 'favorites' && !paper.favorite) return false
@@ -200,13 +211,15 @@ export default function App() {
             <button key={key} className={filter===key?'active':''} onClick={() => setFilter(key)}>
               <Icon size={16}/><span>{t(key)}</span>{key === 'all' && <small>{papers.length}</small>}
             </button>)}
-          {!!folders.length && <div className="collections">
-            <h2>{t('folders')}</h2>
+          <div className="collections">
+            <div className="collection-header"><h2>{t('folders')}</h2>
+              <IconButton label={t('newFolder')} onClick={() => setFolderParent(filter.startsWith('folder:') ? filter.slice(7) : '')}><FolderPlus/></IconButton>
+            </div>
             {folders.map((folder) => <button key={folder} className={filter===`folder:${folder}`?'active':''}
               style={{paddingLeft:10+(folder.split('/').length-1)*12}} onClick={() => setFilter(`folder:${folder}`)}>
               <Folder size={15}/><span>{folder.split('/').at(-1)}</span>
             </button>)}
-          </div>}
+          </div>
         </nav>
         <div className="library-list-title"><span>{t('all')}</span>
           <IconButton label={t(byTitle ? 'sortRecent' : 'sortTitle')} aria-pressed={byTitle} onClick={() => setByTitle(!byTitle)}><ArrowDownWideNarrow/></IconButton>
@@ -233,7 +246,7 @@ export default function App() {
     </div>
     <footer className="app-footer">
       <span><HardDrive size={13}/>{t('local')}</span>
-      <button onClick={() => setShowSettings(true)}><i className={settings.base&&settings.model?'connected':''}/>{t(settings.base&&settings.model?'modelReady':'modelOff')}</button>
+      <button onClick={() => setShowSettings(true)}><i className={modelReady(settings)?'connected':''}/>{t(modelReady(settings)?'modelReady':'modelOff')}</button>
       {message && <span className="toast" role="status"><CircleCheck size={14}/>{message}</span>}
       {active && <span className="progress"><progress max={active.pages} value={Math.min(page,active.pages)} aria-label={t('reading')}/>
         {t('page')} {Math.min(page,active.pages)} / {active.pages}</span>}
@@ -241,6 +254,18 @@ export default function App() {
     <input type="file" ref={input} hidden multiple accept="application/pdf,.pdf" aria-label={t('import')}
       onChange={(event) => {void importFiles(Array.from(event.target.files ?? [])); event.target.value=''}}/>
     {drag && <div className="drop-indicator"><FileText size={33}/>{t('drop')}</div>}
+    {importErrors.length > 0 && <div className="import-errors" role="alert">
+      <IconButton label={t('close')} onClick={() => setImportErrors([])}><X/></IconButton>
+      <strong>{t('importError')}</strong><ul>{importErrors.map((error,index) => <li key={index}>{error}</li>)}</ul>
+      <p>{t('importDetail')}</p>
+    </div>}
+    {folderParent !== null && <FolderEditor parent={folderParent} t={t} close={() => setFolderParent(null)}
+      save={async (path) => {
+        const normalized = path.split('/').map((part) => part.trim()).filter(Boolean).join('/')
+        setSavedFolders(await api.createFolder(normalized))
+        setQuery('')
+        setFilter(`folder:${normalized}`)
+      }}/>}
     {showSettings && <Preferences settings={settings} save={saveSettings} close={() => setShowSettings(false)} t={t}/>}
   </main>
 }

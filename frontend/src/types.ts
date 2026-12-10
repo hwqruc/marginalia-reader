@@ -18,7 +18,7 @@ export interface Note extends Segment {
 export interface Paper {
   id: string; title: string; author: string; year: string; doi: string
   folder: string; tags: string[]; filename: string; favorite: boolean
-  page: number; pages: number; opened: string; added: string
+  page: number; offset: number; pages: number; opened: string; added: string
   status: 'unread' | 'reading' | 'finished'
 }
 
@@ -26,13 +26,19 @@ export type Lang = 'en' | 'zh'
 export type Mode = 'academic' | 'literal' | 'plain' | 'term' | 'logic' | 'method' | 'formula'
   | 'algorithm' | 'background' | 'evidence' | 'critique'
 
+export type Provider = 'off' | 'openai' | 'deepseek' | 'kimi' | 'custom'
 export interface Settings {
   language: Lang; target: string; theme: 'light' | 'warm' | 'dark'; auto: boolean
   style: 'academic' | 'literal' | 'plain'; base: string; model: string; temperature: number
   tokens: number; timeout: number; prompt: string; hasKey: boolean
+  provider: Provider; canRemember: boolean; keySaved: boolean
 }
 
 export const defaults: Settings = {
   language: 'en', target: 'Simplified Chinese', theme: 'light', auto: true, style: 'academic',
-  base: '', model: '', temperature: 0.2, tokens: 1800, timeout: 35, prompt: '', hasKey: false,
+  base: '', model: '', temperature: 0.2, tokens: 1800, timeout: 35, prompt: '', hasKey: false, provider:'off', canRemember:false, keySaved:false,
+}
+
+export function modelReady(settings: Settings) {
+  return Boolean(settings.base && settings.model && (settings.hasKey || settings.provider === 'custom'))
 }

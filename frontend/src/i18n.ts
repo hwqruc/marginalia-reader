@@ -37,6 +37,13 @@ const en = {
   fullText:'Full-text search', librarySearch:'Search all PDFs', activePage:'Current page',
   marginWidth:'Margin width', markdown:'Markdown', linkedNotes:'Notes on this page', copied:'Copied to clipboard',
   adapter:'OpenAI-compatible Chat Completions', saving:'Saving…', error:'Something went wrong.',
+  provider:'AI provider', disableAI:'Off', customProvider:'Custom / Ollama', advanced:'Advanced settings',
+  apiKey:'API key', savedKey:'Saved in macOS Keychain', rememberKey:'Save in macOS Keychain',
+  sessionOnly:'This browser preview keeps the key until the service stops.', defaultModel:'Use the provider default',
+  providerPrivacy:'Translation sends the selection, paper title and nearby text to this provider.',
+  newFolder:'New folder', folderName:'Folder name', create:'Create', folderError:'Could not create the folder.',
+  importSaved:'Saved to the library', importDuplicate:'Already in the library', importError:'Could not import',
+  importDetail:'Check that the PDF opens and that there is local disk space.',
   clear:'Clear search', searchNotes:'Find a note or highlight…',
 }
 type Key = keyof typeof en
@@ -77,6 +84,13 @@ const zh: Record<Key, string> = {
   fullText:'全文搜索', librarySearch:'搜索全部 PDF', activePage:'当前页',
   marginWidth:'批注留白宽度', markdown:'Markdown', linkedNotes:'本页批注', copied:'已复制到剪贴板',
   adapter:'OpenAI 兼容的 Chat Completions', saving:'正在保存…', error:'操作失败。',
+  provider:'AI 服务商', disableAI:'关闭', customProvider:'自定义 / Ollama', advanced:'高级设置',
+  apiKey:'API 密钥', savedKey:'已保存在 macOS 钥匙串', rememberKey:'保存到 macOS 钥匙串',
+  sessionOnly:'浏览器预览版的密钥仅保留到本地服务停止。', defaultModel:'使用服务商默认模型',
+  providerPrivacy:'翻译时会将选区、篇名和邻近文本发送给你选择的服务商。',
+  newFolder:'新建文件夹', folderName:'文件夹名称', create:'创建', folderError:'无法创建文件夹。',
+  importSaved:'已保存到文献库', importDuplicate:'文献库已有此 PDF', importError:'导入失败',
+  importDetail:'请检查 PDF 能否正常打开，以及本地磁盘是否有足够空间。',
   clear:'清除搜索', searchNotes:'查找笔记或高光…',
 }
 export type T = (key: Key) => string

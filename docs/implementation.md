@@ -9,3 +9,7 @@
 ## Decisions
 
 React state and the native browser edit controls keep the first version small. FastAPI serves the app and SQLite from loopback. PDF.js draws the original document with on-demand canvases and selectable text layers. Annotation rectangles use page-relative coordinates. AI calls use an OpenAI-compatible server adapter and session-memory credentials. The original sample document and mark are redistributable under the repository license.
+
+## macOS preview
+
+The desktop bundle uses a native AppKit window with WKWebView, a bundled Python/FastAPI worker, an authenticated loopback connection started on demand, and macOS Keychain for opt-in credential persistence. It requires no separately installed browser server, Node, or Python. The desktop library uses the application-support directory. The source browser preview can still run independently. See `scripts/build-macos.sh` for the local Apple silicon build and ad-hoc signing steps.

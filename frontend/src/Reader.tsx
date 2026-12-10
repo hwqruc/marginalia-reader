@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   AlignLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Columns2, FileText, Languages,
   List, LoaderCircle, Maximize, Minus, Plus, Search, SlidersHorizontal,
@@ -18,16 +18,27 @@ type Outline = {title:string; page:number; depth:number}
 const readingModes = {closeRead:'plain', skim:'logic', learn:'method', critical:'critique'} as const
 type ReadingMode = keyof typeof readingModes
 const wholePaper: Segment = {page:0, quote:'', rects:[]}
+const emptyNotes: Note[] = []
 
 export default function Reader({ paper, settings, t, updatePaper, configure, toast, reportPage }:
   {paper:Paper; settings:Settings; t:T; updatePaper:(patch:Partial<Paper>)=>Promise<void>;
-    configure:()=>void; toast:(value:string)=>void; reportPage:(page:number)=>void}) {
+    configure:()=>void; toast:(value:string)=>void; reportPage:(page:number,offset:number)=>void}) {
   const [doc, setDoc] = useState<PDFDocumentProxy>()
   const [loadError, setLoadError] = useState(false)
   const [notes, setNotes] = useState<Note[]>([])
+  const notesByPage = useMemo(() => {
+    const grouped = new Map<number, Note[]>()
+    for (const note of notes) {
+      const group = grouped.get(note.page)
+      if (group) group.push(note)
+      else grouped.set(note.page,[note])
+    }
+    return grouped
+  }, [notes])
   const [scroll, setScroll] = useState<HTMLDivElement | null>(null)
   const [size, setSize] = useState({width:900,height:650})
-  const [page, setPage] = useState(paper.page)
+  const [progress, setProgress] = useState({page:paper.page,offset:paper.offset})
+  const {page,offset} = progress
   const [pageField, setPageField] = useState(String(paper.page))
   const [base, setBase] = useState({width:612, ratio:792/612})
   const [zoom, setZoom] = useState<'width' | 'page' | number>('width')
@@ -40,6 +51,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
   const [editing, setEditing] = useState<Note>()
   const [details, setDetails] = useState(false)
   const [selected, setSelected] = useState('')
+  const selectedPage = notes.find((note) => note.id === selected)?.page
   const [panel, setPanel] = useState<'outline' | 'notes' | 'search' | 'view' | ''>('')
   const [outline, setOutline] = useState<Outline[]>([])
   const [query, setQuery] = useState('')
@@ -49,7 +61,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
   const [finding, setFinding] = useState(false)
   const [mode, setMode] = useState<ReadingMode>('closeRead')
   const restored = useRef(false)
-  const initialPage = useRef(paper.page)
+  const initialReading = useRef({page:paper.page,offset:paper.offset})
   const searchRun = useRef({generation:0})
   const clickDelay = useRef(0)
   const narrow = size.width < 815
@@ -59,9 +71,12 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
     ? Math.max(200, Math.min(fit, (size.height - 70) / base.ratio)) : Math.round(base.width * zoom)
   const total = doc?.numPages ?? paper.pages
 
-  const jump = useCallback((number: number) => {
-    if (number === 1 && scroll) { scroll.scrollTo({top:0}); return }
-    scroll?.querySelector<HTMLElement>(`[data-page-row="${number}"]`)?.scrollIntoView({block:'start',inline:'nearest'})
+  const jump = useCallback((number: number, fraction = 0) => {
+    if (!scroll) return
+    if (number === 1 && !fraction) { scroll.scrollTo({top:0}); return }
+    const row = scroll.querySelector<HTMLElement>(`[data-page-row="${number}"]`)
+    const surface = row?.querySelector<HTMLElement>('.paper')
+    if (row && surface) scroll.scrollTo({top:row.offsetTop + fraction*surface.offsetHeight})
   }, [scroll])
 
   useEffect(() => {
@@ -110,7 +125,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
 
   useEffect(() => {
     if (!doc || !scroll || restored.current) return
-    jump(initialPage.current)
+    jump(initialReading.current.page,initialReading.current.offset)
     restored.current = true
   }, [doc, scroll, jump])
 
@@ -122,14 +137,19 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
       frame = requestAnimationFrame(() => {
         const rect = scroll.getBoundingClientRect()
         const rows = scroll.querySelectorAll<HTMLElement>('[data-page-row]')
-        const probe = scroll.scrollTop + Math.min(120, rect.height/3)
+        const probe = scroll.scrollTop + Math.min(16, rect.height/3)
         let left = 0, right = rows.length - 1
         while (left < right) {
           const middle = (left + right + 1) >> 1
           if (rows[middle].offsetTop <= probe) left = middle
           else right = middle - 1
         }
-        setPage(left + 1)
+        const row = rows[left]
+        if (!row) return
+        const surface = row.querySelector<HTMLElement>('.paper')
+        const fraction = (scroll.scrollTop - row.offsetTop) / (surface?.offsetHeight || 1)
+        const offset = Math.max(0,Math.min(1,Math.round(fraction*1000)/1000))
+        setProgress((previous) => previous.page === left+1 && previous.offset === offset ? previous : {page:left+1,offset})
         setPageField(String(left + 1))
       })
       if (!pinned) setCapture(null)
@@ -138,12 +158,12 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
     return () => {scroll.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame)}
   }, [doc, scroll, pinned])
 
-  useEffect(() => {reportPage(page)}, [page, reportPage])
+  useEffect(() => {reportPage(page,offset)}, [page, offset, reportPage])
   useEffect(() => {
-    if (!doc || page === paper.page) return
-    const timer = window.setTimeout(() => void updatePaper({page}).catch(() => toast(t('unsaved'))), 220)
+    if (!doc || (page === paper.page && offset === paper.offset)) return
+    const timer = window.setTimeout(() => void updatePaper({page,offset}).catch(() => toast(t('unsaved'))), 220)
     return () => window.clearTimeout(timer)
-  }, [doc, page, paper.page, t, toast, updatePaper])
+  }, [doc, page, offset, paper.page, paper.offset, t, toast, updatePaper])
 
   function captureText(term = false) {
     if (!scroll || pinned) return
@@ -165,23 +185,28 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
       id:crypto.randomUUID(), collapsed:false, created:'', updated:''}
   }
 
-  async function saveNote(note: Note) {
+  const saveNote = useCallback(async (note: Note, announce = true) => {
     const saved = await api.saveNote(paper.id, note)
     setNotes((current) => current.some((item) => item.id === saved.id)
       ? current.map((item) => item.id === saved.id ? saved : item) : [...current, saved])
     if (saved.text) setMargins(true)
     setSelected(saved.id)
-    toast(t('saved'))
-  }
+    if (announce) toast(t('saved'))
+  }, [paper.id,t,toast])
 
-  async function remove(note: Note) {
+  const remove = useCallback(async (note: Note) => {
     try {
       await api.deleteNote(paper.id, note.id)
       setNotes((current) => current.filter((item) => item.id !== note.id))
       setEditing(undefined)
       toast(t('saved'))
     } catch {toast(t('unsaved'))}
-  }
+  }, [paper.id,t,toast])
+
+  const removeNote = useCallback((note: Note) => {void remove(note)}, [remove])
+  const collapseNote = useCallback((note: Note) => {
+    void saveNote({...note,collapsed:!note.collapsed}).catch(() => toast(t('unsaved')))
+  }, [saveNote,t,toast])
 
   function mark(color: Color, kind: Note['mark']) {
     if (!capture) return
@@ -199,7 +224,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
     closeCapture()
   }
 
-  function locate(note: Note) {
+  const locate = useCallback((note: Note) => {
     setSelected(note.id)
     if (note.page === 0) {setPanel('notes'); return}
     setMargins(true)
@@ -208,7 +233,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
     if (row && sheet && scroll) {
       scroll.scrollTo({top:row.offsetTop + (note.rects[0]?.y ?? 0) * sheet.offsetHeight - 145})
     } else jump(note.page)
-  }
+  }, [scroll,jump])
 
   useEffect(() => {
     const onPointer = (event: PointerEvent) => {
@@ -403,9 +428,9 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
         </div>}
         {Array.from({length:doc.numPages}, (_,index) => <Page
           key={index} doc={doc} number={index+1} width={width} initialRatio={base.ratio} root={scroll}
-          notes={notes.filter((note) => note.page === index+1)} margins={margins} selected={selected} t={t}
-          edit={setEditing} remove={(note) => void remove(note)}
-          collapse={(note) => void saveNote({...note,collapsed:!note.collapsed}).catch(() => toast(t('unsaved')))}
+          notes={notesByPage.get(index+1) ?? emptyNotes} margins={margins}
+          selected={selectedPage === index+1 ? selected : ''} t={t}
+          edit={setEditing} remove={removeNote} collapse={collapseNote}
           locate={locate}/>)}
       </>}
     </div>
