@@ -19,7 +19,7 @@ def library_ids(database):
     with closing(sqlite3.connect(database)) as connection:
         if connection.execute("PRAGMA quick_check").fetchone() != ("ok",):
             raise ValueError("Library database contains errors")
-        if connection.execute("PRAGMA user_version").fetchone() not in {(1,), (2,), (3,), (4,)}:
+        if connection.execute("PRAGMA user_version").fetchone() not in {(1,), (2,), (3,), (4,), (5,)}:
             raise ValueError("Unsupported library schema")
         ids = [row[0] for row in connection.execute("SELECT id FROM papers")]
         if any(not isinstance(paper, str) or not ID_PATTERN.fullmatch(paper) for paper in ids):
@@ -40,6 +40,9 @@ def backup(source, archive):
                 copy.execute("DELETE FROM cache")
                 copy.commit()
                 copy.execute("VACUUM")
+                if copy.execute("PRAGMA user_version").fetchone()[0] >= 5:
+                    copy.execute("INSERT INTO studio_source_fts(studio_source_fts) VALUES ('rebuild')")
+                    copy.commit()
         stored = Path(work) / "archive.zip"
         with ZipFile(stored, "w", ZIP_DEFLATED) as target:
             target.write(snapshot, ARCHIVE_DB)

@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from .chatgpt import connection_options
 from .store import db, now
+from . import usage as meter
 
 PRESETS = {
     "openai": ("https://api.openai.com/v1", "gpt-6.1-terra"),
@@ -51,7 +52,7 @@ def event(**data):
     return json.dumps(data, ensure_ascii=False) + "\n"
 
 
-async def completion(settings, key, body, refresh=False, probe=False, messages=None, validate=None):
+async def completion(settings, key, body, refresh=False, probe=False, messages=None, validate=None, task="translation", project=None):
     url = endpoint(settings["base"])
     if not settings["model"]:
         yield event(error="unconfigured")
@@ -77,7 +78,7 @@ async def completion(settings, key, body, refresh=False, probe=False, messages=N
         payload["reasoning_effort"] = "low"
     if settings["provider"] == "deepseek" and settings["model"] in {"deepseek-flash", "deepseek-v4-pro"}:
         payload["thinking"] = {"type": "disabled"}
-    if settings["provider"] in {"openai","deepseek"} and validate:
+    if settings["provider"] in {"openai","deepseek"}:
         payload["stream_options"] = {"include_usage":True}
     cache_id = hashlib.sha256(json.dumps([url, payload], sort_keys=True).encode()).hexdigest()
     is_responses = settings["provider"] == "chatgpt"
@@ -86,6 +87,7 @@ async def completion(settings, key, body, refresh=False, probe=False, messages=N
         inputs=[{**message,"role":"developer"} if message["role"]=="system" else message for message in messages]
         payload={"model":settings["model"],"input":inputs,"store":False,"stream":True}
         cache_id = hashlib.sha256(json.dumps([url, "plan", payload], sort_keys=True).encode()).hexdigest()
+    request_chars=len(json.dumps(messages,ensure_ascii=False))
     if not (refresh or probe):
         with db() as connection:
             cached = connection.execute("SELECT value FROM cache WHERE id = ?", (cache_id,)).fetchone()
@@ -95,10 +97,15 @@ async def completion(settings, key, body, refresh=False, probe=False, messages=N
             except (ValueError, TypeError):
                 result = None
             if result is not None or not validate:
+                meter.reserve(settings,task,project,request_chars,cached=True)
                 yield event(text=cached[0], cached=True)
                 yield event(done=True, result=result)
                 return
 
+    request_id=meter.reserve(settings,task,project,request_chars)
+    if not request_id:
+        yield event(error="budget")
+        return
     output = ""
     finished = False
     usage = None
@@ -160,6 +167,8 @@ async def completion(settings, key, body, refresh=False, probe=False, messages=N
     except (TimeoutError, httpx.HTTPError, ValueError, AttributeError, TypeError):
         yield event(error="provider")
         return
+    finally:
+        meter.complete(request_id,usage,finished)
     if not output or not finished:
         yield event(error="provider")
         return

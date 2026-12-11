@@ -153,7 +153,7 @@ def test_knowledge_migration_and_shared_anchor_round_trip(client,tmp_path):
         connection.execute("PRAGMA user_version=2")
     store.init()
     with store.db() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 5
         assert connection.execute("SELECT data FROM annotations WHERE id=?",(uid,)).fetchone()[0] == saved
     note_anchor = client.get(f"/api/papers/{paper}/notes").json()[0]["anchor_id"]
     def item(kind, **fields):
@@ -315,3 +315,36 @@ def test_chatgpt_plan_uses_system_proxy_and_responses_input(client, monkeypatch)
     with patch("backend.model.httpx.AsyncClient",side_effect=open_client):
         response=client.post("/api/translate",headers=LOCAL,json={"text":"Example","title":"Fixture","context":""})
     assert json.loads(response.text.splitlines()[-1])["done"]
+
+
+def test_writing_projects_preserve_shared_papers_versions_and_usage(client):
+    from uuid import uuid4
+    paper=client.get("/api/papers").json()[0]["id"]
+    idea=str(uuid4())
+    saved=client.put(f"/api/intelligence/records/{idea}",headers=LOCAL,
+                     json={"id":idea,"kind":"idea","paper":paper,"title":"Idea","text":"Original context"})
+    assert saved.status_code==200
+    first=client.post("/api/studio/projects",headers=LOCAL,json={"title":"First","idea":idea}).json()["id"]
+    other=client.post("/api/studio/projects",headers=LOCAL,json={"title":"Second"}).json()["id"]
+    base=f"/api/studio/projects/{first}"
+    assert client.get(base).json()["context"]=="Original context"
+    assert client.get(base).json()["papers"]==[paper]
+    assert client.put(f"/api/studio/projects/{other}/members/paper/{paper}",headers=LOCAL).status_code==200
+    assert client.delete(f"{base}/members/paper/{paper}",headers=LOCAL).status_code==200
+    assert client.get(f"/api/studio/projects/{other}").json()["papers"]==[paper]
+    assert client.get("/api/papers").json()[0]["id"]==paper
+    document=str(uuid4())
+    path=f"{base}/documents/{document}"
+    data={"id":document,"title":"An argument","kind":"paper","revision":0,
+          "content":{"type":"doc","content":[{"type":"paragraph","attrs":{"id":str(uuid4())},
+                                            "content":[{"type":"text","text":"A claim"}]}]}}
+    assert client.put(path,headers=LOCAL,json=data).json()["revision"]==1
+    assert client.put(path,headers=LOCAL,json=data).status_code==409
+    version=client.post(path+"/versions",headers=LOCAL,json={"label":"Draft 1"}).json()["id"]
+    assert client.put(path,headers=LOCAL,json={**data,"revision":1,"title":"Revised argument"}).status_code==200
+    assert client.post(path+"/versions/"+version,headers=LOCAL).json()["title"]=="An argument"
+    assert client.get("/api/usage").json()["rows"]==[]
+    assert client.put("/api/usage/budget",headers=LOCAL,json={"max_chars":100}).status_code==200
+    config(client)
+    response=client.post(f"{base}/review",headers=LOCAL,json={"text":"Only this paragraph"})
+    assert response.json()=={"error":"budget"}

@@ -73,6 +73,11 @@ def init():
 
         with db() as connection:
             migrate_intelligence(connection)
+    if version < 5:
+        from .studio import migrate as migrate_studio
+
+        with db() as connection:
+            migrate_studio(connection)
     os.chmod(DATA / "library.sqlite3", 0o600)
     if os.environ.get("MARGINALIA_SKIP_SAMPLE") != "1":
         seed()
