@@ -3,7 +3,7 @@ import { getPageText, openPdf } from '../pdf'
 import type { Capture, Paper } from '../types'
 import type { SourceInput } from '../knowledge/types'
 
-export type Screen = 'home'|'smart'|'inbox'|'skills'|'ideas'|'help'
+export type Screen = 'home'|'smart'|'inbox'|'skills'|'ideas'|'help'|'studio'
 export type Scope = 'selection'|'page'|'section'|'paper'|'metadata'|'annotations'|'map'|'questions'|'evidence'|'project'|'library'
 export type Destination = 'summary'|'note'|'node'|'question'|'evidence'|'idea'|'term'|'prerequisite'|'tag'
 export type Turn = {role:'user'|'assistant';text:string;sources?:SourceInput[]}

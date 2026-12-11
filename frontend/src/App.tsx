@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDownWideNarrow, BookOpen, CircleCheck, CircleHelp, Clock3, GitBranch, Files, House, Inbox as InboxIcon, Sparkles, FileText, Folder, FolderPlus, HardDrive,
-  Languages, LibraryBig, PanelLeft, Plus, Search, Settings2, Star, X,
+  Languages, PanelsTopLeft, LibraryBig, PanelLeft, Plus, Search, Settings2, Star, X,
 } from 'lucide-react'
 import { api } from './api'
 import { FolderEditor, Preferences } from './Forms'
@@ -19,7 +19,10 @@ import './knowledge/style.css'
 import './intelligence/style.css'
 import { intelligence, record, type Record as ResearchRecord, type Screen, type Snapshot as IntelligenceSnapshot, type SourceRow } from './intelligence/data'
 import { researchText } from './intelligence/labels'
+import { studio } from './studio/data'
+import { writingText } from './studio/text'
 
+const Studio=lazy(()=>import('./studio/Studio'))
 const Copilot=lazy(()=>import('./intelligence/Copilot'))
 const SmartRead=lazy(()=>import('./intelligence/SmartRead'))
 const Inbox=lazy(()=>import('./intelligence/Inbox'))
@@ -52,6 +55,11 @@ export default function App() {
   const [session, setSession] = useState(localSession)
   const [settings, setSettings] = useState<Settings>(defaults)
   const [research,setResearch]=useState<Screen | undefined>(()=>localStorage.getItem('marginalia-v3-home')?undefined:'home')
+  const [studioProject,setStudioProject]=useState(()=>localStorage.getItem('marginalia-studio-project')??'')
+  const [studioPdf,setStudioPdf]=useState(false)
+  const [studioWidth,setStudioWidth]=useState(36)
+  const [studioImports,setStudioImports]=useState(0)
+  const importProject=useRef('')
   const [copilot,setCopilot]=useState(false)
   const [copilotCapture,setCopilotCapture]=useState<Capture>()
   const [copilotSeed,setCopilotSeed]=useState('')
@@ -85,6 +93,7 @@ export default function App() {
   }, [])
 
   const k=useMemo(()=>knowledgeText(settings.language),[settings.language])
+  const w=writingText(settings.language)
   const r=useMemo(()=>researchText(settings.language,k),[settings.language,k])
   const refreshIntelligence=useCallback(async ()=>{
     const [data,sources]=await Promise.all([intelligence.snapshot(),intelligence.sources()])
@@ -164,8 +173,24 @@ export default function App() {
     })
   }
 
+  function selectStudio(id:string){
+    localStorage.setItem('marginalia-studio-project',id)
+    setStudioProject(id)
+    setStudioPdf(false)
+  }
+
+  async function projectFromIdea(idea:ResearchRecord) {
+    try {
+      const {id}=await studio.create(idea.title,idea.id)
+      await refresh()
+      selectStudio(id);openResearch('studio')
+    } catch {toast(w('failed'))}
+  }
+
   async function importFiles(files: File[]) {
     if (uploading || !files.length) return
+    const membership=importProject.current || (research==='studio'?studioProject:'')
+    importProject.current=''
     setUploading(true)
     const target = filter.startsWith('folder:') ? filter.slice(7) : ''
     setImportErrors([])
@@ -182,7 +207,13 @@ export default function App() {
       }
       if (imported.length) {
         persistActive()
-        returnReader()
+        if(membership){
+          for(const paper of imported){
+            try{await studio.member(membership,'paper',paper.id)}
+            catch{failures.push(paper.title+' — '+w('failed'))}
+          }
+          setStudioImports(value=>value+1)
+        }else returnReader()
         setQuery('')
         if (!target || imported.some((paper) => paper.folder !== target)) setFilter('all')
         toast(t(imported.every((paper) => paper.alreadySaved) ? 'importDuplicate' : 'importSaved'))
@@ -256,12 +287,23 @@ export default function App() {
     editor.sources?.some(candidate=>snapshot.sources.some(source=>source.id===id&&source.paper===candidate.paper&&
       source.page===candidate.page&&source.quote===candidate.quote&&
       Math.abs((source.rects[0]?.y ?? 0)-(candidate.rects[0]?.y ?? 0)) < .015)))).map(item=>item.id) : []
-  const readerVisible=!research&&(work==='read'||(work==='map'&&split))
+  const writing=research==='studio'
+  const readerVisible=writing?studioPdf:!research&&(work==='read'||(work==='map'&&split))
+  function openStudioPaper(paper:Paper){
+    open(paper);setSourceJump(undefined);setStudioPdf(true)
+  }
+  function jumpStudio(source:Source){
+    const paper=papers.find(item=>item.id===source.paper)
+    if(!paper)return
+    open(paper);setStudioPdf(true)
+    setSourceJump(previous=>({source,sequence:(previous?.sequence??0)+1}))
+  }
   function jumpIntelligence(source:SourceInput) {
     jump({...source,id:'',pdf_hash:source.paper,created:'',updated:''})
   }
   function openResearch(next:Screen) {
     setResearch(next)
+    if(next==='studio'){setStudioPdf(false);setCopilot(false)}
     if(next!=='ideas')setIdeaSeed(undefined)
     if(next!=='home')localStorage.setItem('marginalia-v3-home','seen')
   }
@@ -304,6 +346,13 @@ export default function App() {
   }).sort((a,b) => byTitle ? a.title.localeCompare(b.title) : b.opened.localeCompare(a.opened))
   const activeTabs = session.tabs.map((id) => papers.find((paper) => paper.id === id)).filter((paper): paper is Paper => Boolean(paper))
 
+  const reader=active&&<div className={`reader-host ${work==='map'&&split&&!writing?'split-reader':''}`} hidden={!readerVisible}>
+    <Reader key={active.id} paper={active} settings={settings} t={t} updatePaper={updateActive}
+      configure={()=>setShowSettings(true)} toast={toast} reportPage={reportPage} visible={readerVisible}
+      k={k} collect={collect} sourceJump={sourceJump} questions={readerQuestions} showQuestion={showQuestion}
+      openCopilot={openCopilot} openSmart={()=>openResearch('smart')} captureIdea={captureIdea} r={r}/>
+  </div>
+
   return <main className="app"
     onDragEnter={(event) => {
       if (!Array.from(event.dataTransfer.types).includes('Files')) return
@@ -341,6 +390,7 @@ export default function App() {
             <IconButton className={`workspace-icon ${key}`} key={key} aria-pressed={work===key} label={k(key)}
               onClick={()=>openWorkspace(work===key?'read':key)}><Icon/></IconButton>)}
         </nav>
+        <IconButton label={w('studio')} aria-pressed={writing} onClick={()=>writing?returnReader():openResearch('studio')}><PanelsTopLeft/></IconButton>
         <IconButton label={r('inbox')} aria-pressed={research==='inbox'} onClick={()=>research==='inbox'?returnReader():openResearch('inbox')}><InboxIcon/></IconButton>
         <IconButton label={r('copilot')} aria-pressed={copilot} onClick={()=>copilot?setCopilot(false):openCopilot()}><Sparkles/></IconButton>
         <button className="language-button" aria-label={t('language')} title={t('language')}
@@ -350,7 +400,7 @@ export default function App() {
         <IconButton label={t('settings')} onClick={() => setShowSettings(true)}><Settings2/></IconButton>
       </div>
     </header>
-    <div className="app-body">
+    <div className="app-body" style={writing?{position:'relative'}:undefined}>
       {library && !research && work==='read' && <aside className="library">
         <header className="library-header"><h1>{t('library')}</h1><LibraryBig size={17}/></header>
         <label className="library-search"><Search size={16}/><input aria-label={t('searchLibrary')}
@@ -390,11 +440,8 @@ export default function App() {
           <button className="import-button" onClick={() => input.current?.click()} disabled={uploading}><Plus size={17}/>{t(uploading?'uploading':'import')}</button>
         </div>
       </aside>}
-      {active ? <div className={`reader-host ${work==='map'&&split?'split-reader':''}`} hidden={!readerVisible}><Reader key={active.id} paper={active}
-        settings={settings} t={t} updatePaper={updateActive} configure={() => setShowSettings(true)} toast={toast} reportPage={reportPage} visible={readerVisible}
-        k={k} collect={collect} sourceJump={sourceJump} questions={readerQuestions} showQuestion={showQuestion} openCopilot={openCopilot} openSmart={()=>openResearch('smart')} captureIdea={captureIdea} r={r}/></div>
-        : readerVisible && <section className="empty"><BookOpen size={36}/><h1>{t('emptyTitle')}</h1><p>{t('emptyText')}</p>
-          <button className="primary" onClick={() => input.current?.click()} disabled={uploading}><Plus size={16}/>{t('import')}</button></section>}
+      {!writing&&(reader||readerVisible&&<section className="empty"><BookOpen size={36}/><h1>{t('emptyTitle')}</h1><p>{t('emptyText')}</p>
+        <button className="primary" onClick={()=>input.current?.click()} disabled={uploading}><Plus size={16}/>{t('import')}</button></section>)}
       {!research && work!=='read' && <Suspense fallback={<div className="reader-message">{t('loading')}</div>}>
         {work==='map' && <PaperMap {...workProps} paper={active} split={split} toggleSplit={()=>setSplit(!split)} focus={focus} setFocus={setFocus}/>}
         {work==='questions' && <QuestionBank {...workProps} focus={focus} setFocus={setFocus}/>}
@@ -404,16 +451,29 @@ export default function App() {
         {research==='home'&&<Home k={r} active={active} papers={papers} snapshot={intelligenceState} knowledge={snapshot.items}
           close={returnReader} read={paper=>{returnReader();open(paper)}} go={openResearch} importPdf={()=>input.current?.click()}
           configure={()=>setShowSettings(true)} newIdea={()=>{setIdeaSeed(record('idea','',{stage:'exploring'}));openResearch('ideas')}}
-          newProject={()=>setEditor({item:newItem('project')})}/>}
+          newProject={()=>openResearch('studio')}/>}
+        {writing&&<Studio projects={snapshot.items.filter(item=>item.kind==='project')} papers={papers} items={snapshot.items}
+          sources={snapshot.sources} settings={settings} project={studioProject} imports={studioImports}
+          setProject={id=>{selectStudio(id);void refresh().catch(()=>{})}} importPaper={id=>{importProject.current=id;input.current?.click()}}
+          openPaper={openStudioPaper} jump={jumpStudio} close={returnReader} openSettings={()=>setShowSettings(true)}
+          openIdeas={()=>openResearch('ideas')} ideaTitles={new Map(intelligenceState.records.map(item=>[item.id,item.title]))}/>}
+
         {research==='smart'&&<SmartRead {...companion} claims={snapshot.items.filter(item=>item.kind==='proposition')} goInbox={()=>openResearch('inbox')}/>}
         {research==='inbox'&&<Inbox rows={intelligenceState.inbox} sources={inboxSources} papers={papers} library={snapshot.items}
           k={r} close={returnReader} refresh={combinedRefresh} jump={jumpIntelligence}/>}
         {research==='skills'&&<Skills k={r} records={intelligenceState.records} builtins={intelligenceState.builtins} refresh={combinedRefresh}
           close={returnReader} invoke={id=>openCopilot(undefined,'/'+id)}/>}
         {research==='ideas'&&<Ideas k={r} key={ideaSeed?.id||'ideas'} seed={ideaSeed} records={intelligenceState.records} papers={papers}
-          knowledge={snapshot.items} refresh={combinedRefresh} close={returnReader} openCopilot={prompt=>openCopilot(undefined,prompt)}/>}
+          knowledge={snapshot.items} refresh={combinedRefresh} close={returnReader} openCopilot={prompt=>openCopilot(undefined,prompt)} createProject={idea=>void projectFromIdea(idea)}/>}
         {research==='help'&&<Help k={r} close={returnReader} go={openResearch} external={external} zh={settings.language==='zh'}/>}
       </Suspense>}
+      {writing&&studioPdf&&active&&<aside className="studio-pdf" style={{width:`${studioWidth}%`}}>
+        <div className="studio-pdf-bar"><strong>PDF</strong><div className="studio-spacer"/>
+          <input type="range" min="27" max="55" value={studioWidth} aria-label={w('width')} onChange={event=>setStudioWidth(Number(event.target.value))}/>
+          <IconButton label={w('closePdf')} onClick={()=>setStudioPdf(false)}><X/></IconButton>
+        </div>
+        {reader}
+      </aside>}
       {copilot&&<Suspense fallback={null}><Copilot {...companion} capture={copilotCapture} seed={copilotSeed}
         close={()=>setCopilot(false)}/></Suspense>}
     </div>

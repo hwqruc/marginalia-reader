@@ -47,6 +47,7 @@ const pairs:Record<string,[string,string]>={
   firstReview:['Generate a Smart Read draft or save a Copilot suggestion.','先生成智能阅读草稿，或从研究助手收录建议。'],
   noArea:['Select a source scope first.','请先选择原文范围。'], prepare:['Preparing local context…','正在本地准备上下文…'],
   sending:['Generating…','正在生成…'], batchNum:['Batch','批次'], resume:['Resume remaining batches','继续未完成的批次'],
+  projectFromIdea:['Create research project','转为研究项目'],
   failed:['Could not complete the request.','未能完成请求。'], saved:['Saved','已保存'], queueCount:['Added to the review inbox','已进入收件箱'],
   draft:['Draft','草稿'], prompt:['Prompt','提示词'], scenario:['Scenario','研究场景'], settings:['Settings','设置'],
   outputStyle:['Output structure','输出结构'], tools:['Allowed context tools','允许的上下文工具'], enabled:['Enabled','启用'],

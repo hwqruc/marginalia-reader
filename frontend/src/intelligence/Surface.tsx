@@ -146,8 +146,8 @@ export function Skills({k,records,builtins,refresh,close,invoke}:
   </section>
 }
 
-export function Ideas({k,records,papers,knowledge,refresh,close,seed,openCopilot}:
-  {k:K;records:Record[];papers:Paper[];knowledge:Item[];refresh:()=>Promise<void>;close:()=>void;seed?:Record;openCopilot:(prompt:string)=>void}) {
+export function Ideas({k,records,papers,knowledge,refresh,close,seed,openCopilot,createProject}:
+  {k:K;records:Record[];papers:Paper[];knowledge:Item[];refresh:()=>Promise<void>;close:()=>void;seed?:Record;openCopilot:(prompt:string)=>void;createProject:(idea:Record)=>void}) {
   const [draft,setDraft]=useState<Record|undefined>(seed)
   const [needle,setNeedle]=useState('')
   const [active,setActive]=useState('')
@@ -170,7 +170,7 @@ export function Ideas({k,records,papers,knowledge,refresh,close,seed,openCopilot
           <h2>{current.title}</h2><p className="quiet">{k(current.kind==='summary'?'summary':current.stage||'exploring')} · {current.tags?.join(' · ')}</p>
           <Markdown text={current.text??''} localImages/>
           <div className="inspector-actions"><button className="secondary" onClick={()=>setDraft(current)}>{k('edit')}</button>
-            <button className="secondary" onClick={()=>openCopilot(`${k('refine')}: ${current.title}\n${current.text??''}`.slice(0,6000))}>{k('refine')}</button></div>
+            <button className="secondary" onClick={()=>openCopilot(`${k('refine')}: ${current.title}\n${current.text??''}`.slice(0,6000))}>{k('refine')}</button>{current.kind==='idea'&&<button className="secondary" onClick={()=>createProject(current)}>{k('projectFromIdea')}</button>}</div>
           {current.paper&&<p className="quiet">{papers.find(item=>item.id===current.paper)?.title}</p>}
           {references.filter(item=>current.related?.includes(item.id)).map(item=><p key={item.id}>{item.title}</p>)}
           {Boolean(current.revisions?.length)&&<details><summary>{k('historyIdea')}</summary>
@@ -210,7 +210,7 @@ export function Help({k,close,go,external,zh}:{k:K;close:()=>void;go:(screen:Scr
     ['privacyDoc','Papers, chats and markings live on this computer. On macOS, quit the app and copy ~/Library/Application Support/Marginalia to back up. Quit again before restoring a copy. Keychain credentials are separate.'],
   ]
   return <section className="research-surface"><WorkHeader title={k('help')} k={k} close={close}/>
-    <div className="research-scroll help-page"><p className="quiet">Marginalia 0.3.0 Preview 2</p>
+    <div className="research-scroll help-page"><p className="quiet">Marginalia 0.5.0 Preview 1</p>
       {guides.map(([key,text])=><section key={key}><h2>{k(key)}</h2><p>{text}</p></section>)}
       <div className="inspector-actions"><button className="secondary" onClick={()=>go('home')}>{k('start')}</button>
         <button className="secondary" onClick={()=>go('skills')}>{k('skills')}</button>

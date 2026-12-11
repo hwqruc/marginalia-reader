@@ -61,6 +61,7 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         installMenu()
         let configuration = WKWebViewConfiguration()
         if ProcessInfo.processInfo.environment["MARGINALIA_SMOKE_TEST"] == "1" {
+            configuration.websiteDataStore = .nonPersistent()
             configuration.userContentController.addUserScript(WKUserScript(
                 source: "window.marginaliaErrors=[]; window.addEventListener('error', e => window.marginaliaErrors.push(e.message || e.target?.src || 'error'), true); window.addEventListener('unhandledrejection', e => window.marginaliaErrors.push(String(e.reason)));",
                 injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -191,7 +192,7 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-        panel.allowedContentTypes = [.pdf]
+        panel.allowedContentTypes = [.pdf, .png, .jpeg]
         panel.beginSheetModal(for: window) { response in
             completionHandler(response == .OK ? panel.urls : nil)
         }
@@ -236,6 +237,12 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
                       }
                       if (document.querySelector(selector)) result.workspaces.push(key);
                     }
+                    const studio = document.querySelector('button[aria-label="Research Studio"],button[aria-label="研究工作台"]');
+                    studio?.click();
+                    for (let step=0; step<35 && !document.querySelector('.studio-shell'); step++) {
+                      await new Promise(resolve=>setTimeout(resolve,75));
+                    }
+                    result.studio=!!document.querySelector('.studio-shell');
                     result.errors=window.marginaliaErrors;
                     return JSON.stringify(result);
                     """, arguments: [:], in: nil, in: .page) { outcome in

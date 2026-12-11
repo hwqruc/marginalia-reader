@@ -29,7 +29,11 @@ class Fixture(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        if "sources" in supplied:
+        if "core_context" in supplied:
+            assert set(supplied)=={"selection","instructions","mode","core_context"}
+            assert len(selected)<=5000
+            chunks=(json.dumps({"replacement":selected+" Make that warrant explicit.","reason":"State the relationship explicitly."}),)
+        elif "sources" in supplied:
             sources=supplied["sources"]
             quote="Read for the work a passage performs."
             source=next((item for item in sources if quote in item["text"]),None)

@@ -26,6 +26,8 @@ stage="$work/Marginalia.app"
 mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources" "$work/Marginalia.iconset"
 cp desktop/Info.plist "$stage/Contents/Info.plist"
 cp LICENSE "$stage/Contents/Resources/LICENSE"
+mkdir -p "$stage/Contents/Resources/ThirdPartyNotices"
+cp docs/licenses/*.txt frontend/src/studio/csl/NOTICE.md "$stage/Contents/Resources/ThirdPartyNotices/"
 mv "$work/runtime/marginalia-service" "$stage/Contents/Resources/service"
 swiftc -O -module-cache-path "${MARGINALIA_SWIFT_CACHE:-$work/swift-cache}" -target "$arch-apple-macosx13.0" \
     desktop/Marginalia.swift -o "$stage/Contents/MacOS/Marginalia"
