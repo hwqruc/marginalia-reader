@@ -2,6 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+test.beforeEach(async ({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('marginalia-v3-home','seen'))
+})
+
 const model = 'http://127.0.0.1:8766/v1'
 async function configure(page: Page, modelId = 'fixture') {
   await page.getByRole('button', {name:'Settings',exact:true}).first().click()
@@ -107,6 +111,7 @@ test('batch import, duplicate detection, tabs, metadata, search and localization
   await expect(page.locator('.tab')).toHaveCount(3)
   await expect(page.locator('.library-paper')).toHaveCount(2)
   await expect(page.getByRole('status')).toContainText('Saved to the library')
+  await page.screenshot({path:resolve('../output/playwright/research-import.png')})
   await page.getByRole('button',{name:/All papers/}).click()
   await page.getByRole('button',{name:'Paper details'}).click()
   await page.getByLabel('Title',{exact:true}).fill('Field notes on methods')

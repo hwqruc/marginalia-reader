@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import {
   AlignLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Columns2, FileText, Languages,
   List, LoaderCircle, Maximize, Minus, Plus, Search, SlidersHorizontal,
-  StickyNote, Type, X,
+  Sparkles, StickyNote, Type, X,
 } from 'lucide-react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { api } from './api'
@@ -23,11 +23,12 @@ type ReadingMode = keyof typeof readingModes
 const wholePaper: Segment = {page:0, quote:'', rects:[]}
 const emptyNotes: Note[] = []
 
-export default function Reader({ paper, settings, t, updatePaper, configure, toast, reportPage, visible, k, collect, sourceJump, questions, showQuestion }:
+export default function Reader({ paper, settings, t, updatePaper, configure, toast, reportPage, visible, k, collect, sourceJump, questions, showQuestion, openCopilot, openSmart, captureIdea, r }:
   {paper:Paper; settings:Settings; t:T; updatePaper:(patch:Partial<Paper>)=>Promise<void>;
     configure:()=>void; toast:(value:string)=>void; reportPage:(page:number,offset:number)=>void;
     visible:boolean; k:K; collect:(value:CaptureEntry)=>void; sourceJump?:SourceJump;
-    questions:{id:string;title:string;source:Source}[]; showQuestion:(id:string)=>void}) {
+    questions:{id:string;title:string;source:Source}[]; showQuestion:(id:string)=>void;
+    openCopilot:(selection?:Capture)=>void; openSmart:()=>void; captureIdea:(selection:Capture)=>void; r:K}) {
   const [doc, setDoc] = useState<PDFDocumentProxy>()
   const [loadError, setLoadError] = useState(false)
   const [notes, setNotes] = useState<Note[]>([])
@@ -140,10 +141,10 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
   }, [scroll])
 
   useEffect(() => {
-    if (!doc || !scroll || restored.current) return
+    if (!doc || !scroll || !visible || restored.current) return
     jump(initialReading.current.page,initialReading.current.offset)
     restored.current = true
-  }, [doc, scroll, jump])
+  }, [doc, scroll, jump, visible])
 
   useEffect(() => {
     if (!scroll || !doc || !visible) return
@@ -376,6 +377,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
   return <div className={`reader ${hand ? 'handwriting' : ''}`}>
     <div className="reading-toolbar">
       <div className="tool-group">
+        <IconButton label={r('smart')} onClick={openSmart}><Sparkles/></IconButton>
         <IconButton label={t('outline')} aria-pressed={panel === 'outline'} onClick={() => togglePanel('outline')}><List/></IconButton>
         <IconButton label={t('details')} onClick={() => setDetails(true)}><FileText/></IconButton>
       </div>
@@ -496,7 +498,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
             locate={() => locate(note)}/>)}
         </div>}
         {Array.from({length:doc.numPages}, (_,index) => <Page
-          key={index} doc={doc} number={index+1} width={width} initialRatio={base.ratio} root={scroll}
+          key={index} doc={doc} number={index+1} width={width} initialRatio={base.ratio} root={scroll} visible={visible}
           notes={notesByPage.get(index+1) ?? emptyNotes} margins={margins}
           selected={selectedPage === index+1 ? selected : ''} t={t}
           edit={setEditing} remove={removeNote} collapse={collapseNote}
@@ -506,7 +508,9 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
     </div>
     {capture && <Popover key={capturedAt} capture={capture} title={paper.title} settings={settings} t={t}
       pinned={pinned} setPinned={setPinned} close={closeCapture} configure={configure}
-      mark={mark} addNote={fromSelection} k={k} collect={collectSelectionFor} toast={toast} priority={readingModes[mode] as Mode}/>}
+      mark={mark} addNote={fromSelection} k={k} collect={collectSelectionFor} researchLabel={r}
+      discuss={()=>{openCopilot(capture);closeCapture()}}
+      idea={()=>{captureIdea(capture);closeCapture()}} toast={toast} priority={readingModes[mode] as Mode}/>}
     {editing && <NoteEditor note={editing} t={t} save={saveNote} close={() => setEditing(undefined)}
       remove={editing.created ? () => void remove(editing) : undefined}/>}
     {details && <PaperDetails paper={paper} t={t} save={updatePaper} close={() => setDetails(false)}/>}

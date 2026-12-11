@@ -5,6 +5,7 @@ import { colors } from './types'
 import type { T } from './i18n'
 import { translate } from './api'
 import { Dialog } from './UI'
+import ChatGPTAccount from './intelligence/ChatGPTAccount'
 import { knowledgeText } from './knowledge/strings'
 
 export function Preferences({ settings, save, close, t }:
@@ -55,16 +56,18 @@ export function Preferences({ settings, save, close, t }:
         </select></label>
       </div>
       <label className="checkbox"><input type="checkbox" checked={draft.auto} onChange={(event) => setDraft({...draft, auto:event.target.checked})}/>{t('auto')}</label>
+      <ChatGPTAccount draft={draft} change={setDraft} t={t}/>
       <div className="setting-section"><KeyRound size={16}/>{t('provider')}</div>
       <label>{t('provider')}<select value={draft.provider} onChange={(event) => {
         const provider = event.target.value as Provider
         const original = provider === settings.provider
         setDraft({...draft, provider, base:original ? settings.base : '', model:original ? settings.model : ''})
         setKey(undefined)
-        setAdvanced(provider === 'custom')
+        setAdvanced(provider === 'custom'||provider==='qwen')
       }}>
         <option value="off">{t('disableAI')}</option><option value="openai">OpenAI</option>
         <option value="deepseek">DeepSeek</option><option value="kimi">Kimi / Moonshot</option>
+        <option value="qwen">Qwen / 通义千问</option><option value="doubao">Doubao / 豆包</option>
         <option value="custom">{t('customProvider')}</option>
       </select></label>
       {draft.provider !== 'off' && <>
@@ -80,13 +83,13 @@ export function Preferences({ settings, save, close, t }:
         <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
           <summary>{t('advanced')}</summary>
           <div className="form-grid advanced-fields">
-            {draft.provider === 'custom' && <label className="full">{t('base')}<input type="url"
+            {(draft.provider === 'custom'||draft.provider==='qwen') && <label className="full">{t('base')}<input type="url"
               placeholder="http://localhost:11434/v1" value={draft.base}
               onChange={(event) => setDraft({...draft,base:event.target.value})}/></label>}
             <label>{t('model')}<input value={draft.model} placeholder={t('defaultModel')}
               onChange={(event) => setDraft({...draft,model:event.target.value})}/></label>
-            {(['map_model','question_model','evidence_model'] as const).map((field,index)=>
-              <label key={field}>{k(['map','questions','evidence'][index])}
+            {(['map_model','question_model','evidence_model','copilot_model','smart_model'] as const).map((field,index)=>
+              <label key={field}>{[k('map'),k('questions'),k('evidence'),'Research Copilot','Smart Read'][index]}
                 <input maxLength={200} value={draft[field]} placeholder={t('defaultModel')}
                   onChange={event=>setDraft({...draft,[field]:event.target.value})}/></label>)}
             {(['temperature','tokens','timeout'] as const).map((field, index) => <label key={field}>
@@ -100,7 +103,7 @@ export function Preferences({ settings, save, close, t }:
       </>}
       {status && <p role="status">{status}</p>}
       <footer className="form-actions">
-        <button className="secondary" type="button" disabled={busy || draft.provider === 'off' || (draft.provider === 'custom' && (!draft.base || !draft.model))}
+        <button className="secondary" type="button" disabled={busy || (draft.ai_route!=='chatgpt' && (draft.provider === 'off' || (draft.provider === 'custom' && (!draft.base || !draft.model)) || (draft.provider==='qwen'&&!draft.base)))}
           onClick={() => void commit(true)}><FlaskConical size={15}/>{t('connect')}</button>
         <button className="primary" disabled={busy}>{t(busy ? 'saving' : 'save')}</button>
       </footer>

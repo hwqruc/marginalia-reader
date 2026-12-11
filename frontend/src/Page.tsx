@@ -68,25 +68,27 @@ function watchPage(root: HTMLElement, page: HTMLElement, handler: Visible) {
   }
 }
 
-const Page = memo(function Page({ doc, number, width, initialRatio, root, notes, margins, selected, t, edit, remove, collapse, locate, questions, showQuestion, questionLabel }:
+const Page = memo(function Page({ doc, number, width, initialRatio, root, visible, notes, margins, selected, t, edit, remove, collapse, locate, questions, showQuestion, questionLabel }:
   {doc: PDFDocumentProxy; number: number; width: number; initialRatio: number;
-    root: HTMLElement; notes: Note[]; margins: boolean; selected: string; t: T;
+    root: HTMLElement; visible: boolean; notes: Note[]; margins: boolean; selected: string; t: T;
     questions?: {id:string;title:string;source:Source}[]; showQuestion:(id:string)=>void; questionLabel:string;
     edit: (note: Note) => void; remove: (note: Note) => void; collapse: (note: Note) => void; locate: (note: Note) => void}) {
   const outer = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const margin = useRef<HTMLDivElement>(null)
-  const [near, setNear] = useState(false)
+  const [intersects, setIntersects] = useState(false)
+  const near = visible && intersects
   const [ratio, setRatio] = useState(initialRatio)
   const [notice, setNotice] = useState<'scanned' | 'loadError' | ''>('')
   const pageHeight = width * ratio
 
   useEffect(() => {
     const observed = outer.current
-    if (!observed) return
-    return watchPage(root, observed, setNear)
-  }, [root])
+    if (!observed || !visible) return
+    const stop = watchPage(root, observed, setIntersects)
+    return () => {stop(); setIntersects(false)}
+  }, [root, visible])
 
   useEffect(() => {
     if (!near || !canvas.current || !layer.current) return

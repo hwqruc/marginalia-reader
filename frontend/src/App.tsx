@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowDownWideNarrow, BookOpen, CircleCheck, CircleHelp, Clock3, GitBranch, Files, FileText, Folder, FolderPlus, HardDrive,
+  ArrowDownWideNarrow, BookOpen, CircleCheck, CircleHelp, Clock3, GitBranch, Files, House, Inbox as InboxIcon, Sparkles, FileText, Folder, FolderPlus, HardDrive,
   Languages, LibraryBig, PanelLeft, Plus, Search, Settings2, Star, X,
 } from 'lucide-react'
 import { api } from './api'
@@ -8,7 +8,7 @@ import { FolderEditor, Preferences } from './Forms'
 import { translator } from './i18n'
 import { inspect } from './pdf'
 import Reader from './Reader'
-import { defaults, modelReady, type Paper, type Settings } from './types'
+import { defaults, modelReady, type Capture, type Paper, type Settings } from './types'
 import { IconButton } from './UI'
 
 import EntryEditor from './knowledge/EntryEditor'
@@ -16,6 +16,18 @@ import { knowledgeApi, useKnowledge } from './knowledge/store'
 import { knowledgeText } from './knowledge/strings'
 import { newItem, type CaptureEntry, type CaptureKind, type Item, type Source, type SourceInput, type SourceJump, type Workspace } from './knowledge/types'
 import './knowledge/style.css'
+import './intelligence/style.css'
+import { intelligence, record, type Record as ResearchRecord, type Screen, type Snapshot as IntelligenceSnapshot, type SourceRow } from './intelligence/data'
+import { researchText } from './intelligence/labels'
+
+const Copilot=lazy(()=>import('./intelligence/Copilot'))
+const SmartRead=lazy(()=>import('./intelligence/SmartRead'))
+const Inbox=lazy(()=>import('./intelligence/Inbox'))
+const Surface=()=>import('./intelligence/Surface')
+const Home=lazy(()=>Surface().then(module=>({default:module.Home})))
+const Help=lazy(()=>Surface().then(module=>({default:module.Help})))
+const Skills=lazy(()=>Surface().then(module=>({default:module.Skills})))
+const Ideas=lazy(()=>Surface().then(module=>({default:module.Ideas})))
 
 const PaperMap = lazy(()=>import('./knowledge/PaperMap'))
 const QuestionBank = lazy(()=>import('./knowledge/QuestionBank'))
@@ -39,6 +51,13 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [session, setSession] = useState(localSession)
   const [settings, setSettings] = useState<Settings>(defaults)
+  const [research,setResearch]=useState<Screen | undefined>(()=>localStorage.getItem('marginalia-v3-home')?undefined:'home')
+  const [copilot,setCopilot]=useState(false)
+  const [copilotCapture,setCopilotCapture]=useState<Capture>()
+  const [copilotSeed,setCopilotSeed]=useState('')
+  const [ideaSeed,setIdeaSeed]=useState<ResearchRecord>()
+  const [intelligenceState,setIntelligenceState]=useState<IntelligenceSnapshot>({records:[],inbox:[],builtins:[]})
+  const [inboxSources,setInboxSources]=useState<SourceRow[]>([])
   const [work,setWork] = useState<Workspace>('read')
   const [split,setSplit] = useState(false)
   const [focus,setFocus] = useState('')
@@ -66,6 +85,12 @@ export default function App() {
   }, [])
 
   const k=useMemo(()=>knowledgeText(settings.language),[settings.language])
+  const r=useMemo(()=>researchText(settings.language,k),[settings.language,k])
+  const refreshIntelligence=useCallback(async ()=>{
+    const [data,sources]=await Promise.all([intelligence.snapshot(),intelligence.sources()])
+    setIntelligenceState(data);setInboxSources(sources)
+  },[])
+  useEffect(()=>{void refreshIntelligence().catch(()=>{})},[refreshIntelligence])
   const knowledgeError=useCallback(()=>toast(k('failed')),[k,toast])
   const {snapshot,refresh}=useKnowledge(knowledgeError)
 
@@ -112,7 +137,13 @@ export default function App() {
     if (position && (position.page !== active.page || position.offset !== active.offset)) void update(active.id,position).catch(() => toast(t('unsaved')))
   }
 
+  function returnReader() {
+    localStorage.setItem('marginalia-v3-home','seen')
+    setResearch(undefined);setWork('read');setSourceJump(undefined)
+  }
+
   function open(paper: Paper) {
+    if (research==='home') returnReader()
     if (paper.id !== activeId) persistActive()
     setSession((current) => ({
       tabs:current.tabs.includes(paper.id) ? current.tabs : [...current.tabs,paper.id], active:paper.id, initialized:true,
@@ -151,6 +182,7 @@ export default function App() {
       }
       if (imported.length) {
         persistActive()
+        returnReader()
         setQuery('')
         if (!target || imported.some((paper) => paper.folder !== target)) setFilter('all')
         toast(t(imported.every((paper) => paper.alreadySaved) ? 'importDuplicate' : 'importSaved'))
@@ -167,6 +199,7 @@ export default function App() {
   }
 
   function openWorkspace(next:Workspace) {
+    setResearch(undefined);localStorage.setItem('marginalia-v3-home','seen')
     setFocus('')
     setWork(next)
     if (next==='read') setSourceJump(undefined)
@@ -176,6 +209,7 @@ export default function App() {
     const paper=papers.find(item=>item.id===source.paper)
     if(!paper)return
     if(activeId!==paper.id)open(paper)
+    setResearch(undefined)
     if(work!=='map'||!split)setWork('read')
     setSourceJump(previous=>({source,sequence:(previous?.sequence ?? 0)+1}))
   }
@@ -222,7 +256,37 @@ export default function App() {
     editor.sources?.some(candidate=>snapshot.sources.some(source=>source.id===id&&source.paper===candidate.paper&&
       source.page===candidate.page&&source.quote===candidate.quote&&
       Math.abs((source.rects[0]?.y ?? 0)-(candidate.rects[0]?.y ?? 0)) < .015)))).map(item=>item.id) : []
-  const readerVisible=work==='read'||(work==='map'&&split)
+  const readerVisible=!research&&(work==='read'||(work==='map'&&split))
+  function jumpIntelligence(source:SourceInput) {
+    jump({...source,id:'',pdf_hash:source.paper,created:'',updated:''})
+  }
+  function openResearch(next:Screen) {
+    setResearch(next)
+    if(next!=='ideas')setIdeaSeed(undefined)
+    if(next!=='home')localStorage.setItem('marginalia-v3-home','seen')
+  }
+  function openCopilot(selection?:Capture,seed='') {
+    localStorage.setItem('marginalia-v3-home','seen')
+    setCopilotCapture(selection);setCopilotSeed(seed);setCopilot(true)
+  }
+  function captureIdea(selection:Capture) {
+    const item=record('idea','',{paper:activeId??null,text:selection.text?' > '+selection.text.replaceAll('\n','\n> '):'',stage:'exploring'})
+    if (!activeId) {setIdeaSeed(item);openResearch('ideas');return}
+    const sourcePaper=activeId
+    void Promise.all(selection.segments.map(segment=>knowledgeApi.source({...segment,paper:sourcePaper}))).then(sources=>{
+      setIdeaSeed({...item,related:sources.map(source=>source.id)});openResearch('ideas')
+    }).catch(knowledgeError)
+  }
+  function external(url:string) {
+    window.open(url,'_blank','noopener,noreferrer')
+  }
+  const combinedRefresh=useCallback(async ()=>{
+    await Promise.all([refreshIntelligence(),refresh(),api.papers().then(setPapers)])
+  },[refreshIntelligence,refresh])
+  const companion={k:r,paper:active,papers,settings,records:intelligenceState.records,builtins:intelligenceState.builtins,
+    projects:snapshot.items.filter(item=>item.kind==='project'),refresh:combinedRefresh,jump:jumpIntelligence,
+    openSettings:()=>setShowSettings(true),openSmart:()=>openResearch('smart'),close:returnReader}
+
   const workProps={snapshot,papers,k,ready:modelReady(settings),refresh,close:()=>openWorkspace('read'),
     edit:(item:Item,target?:string)=>setEditor({item,target}),jump,convert}
 
@@ -258,12 +322,13 @@ export default function App() {
     <header className="app-header">
       <div className="brand">
         <IconButton className="library-toggle" label={t('toggleLibrary')} aria-pressed={library} onClick={() => setLibrary(!library)}><PanelLeft/></IconButton>
+        <IconButton label={r('home')} aria-pressed={research==='home'} onClick={()=>research==='home'?returnReader():openResearch('home')}><House/></IconButton>
         <img src="/marginalia.svg" alt="" width="31" height="31"/>
         <span>Marginalia</span>
       </div>
       <div className="tabs" aria-label={t('reading')}>
         {activeTabs.map((paper) => <div className={`tab ${paper.id===activeId ? 'selected-tab' : ''}`} key={paper.id}>
-          <button className="tab-main" onClick={() => open(paper)} aria-current={paper.id===activeId} title={paper.title}>
+          <button className="tab-main" onClick={() => {returnReader();open(paper)}} aria-current={paper.id===activeId} title={paper.title}>
             <FileText size={14}/><span>{paper.title}</span>
           </button>
           <IconButton label={t('closeTab') + ' ' + paper.title} onClick={() => closeTab(paper.id)}><X/></IconButton>
@@ -276,6 +341,8 @@ export default function App() {
             <IconButton className={`workspace-icon ${key}`} key={key} aria-pressed={work===key} label={k(key)}
               onClick={()=>openWorkspace(work===key?'read':key)}><Icon/></IconButton>)}
         </nav>
+        <IconButton label={r('inbox')} aria-pressed={research==='inbox'} onClick={()=>research==='inbox'?returnReader():openResearch('inbox')}><InboxIcon/></IconButton>
+        <IconButton label={r('copilot')} aria-pressed={copilot} onClick={()=>copilot?setCopilot(false):openCopilot()}><Sparkles/></IconButton>
         <button className="language-button" aria-label={t('language')} title={t('language')}
           onClick={() => void saveSettings({...settings,language:settings.language==='en'?'zh':'en'}).catch(() => toast(t('unsaved')))}>
           <Languages size={16}/>{settings.language==='en'?'EN':'简'}
@@ -284,7 +351,7 @@ export default function App() {
       </div>
     </header>
     <div className="app-body">
-      {library && work==='read' && <aside className="library">
+      {library && !research && work==='read' && <aside className="library">
         <header className="library-header"><h1>{t('library')}</h1><LibraryBig size={17}/></header>
         <label className="library-search"><Search size={16}/><input aria-label={t('searchLibrary')}
           placeholder={t('searchLibrary')} value={query} onChange={(event) => setQuery(event.target.value)}/>
@@ -325,14 +392,30 @@ export default function App() {
       </aside>}
       {active ? <div className={`reader-host ${work==='map'&&split?'split-reader':''}`} hidden={!readerVisible}><Reader key={active.id} paper={active}
         settings={settings} t={t} updatePaper={updateActive} configure={() => setShowSettings(true)} toast={toast} reportPage={reportPage} visible={readerVisible}
-        k={k} collect={collect} sourceJump={sourceJump} questions={readerQuestions} showQuestion={showQuestion}/></div>
+        k={k} collect={collect} sourceJump={sourceJump} questions={readerQuestions} showQuestion={showQuestion} openCopilot={openCopilot} openSmart={()=>openResearch('smart')} captureIdea={captureIdea} r={r}/></div>
         : readerVisible && <section className="empty"><BookOpen size={36}/><h1>{t('emptyTitle')}</h1><p>{t('emptyText')}</p>
           <button className="primary" onClick={() => input.current?.click()} disabled={uploading}><Plus size={16}/>{t('import')}</button></section>}
-      {work!=='read' && <Suspense fallback={<div className="reader-message">{t('loading')}</div>}>
+      {!research && work!=='read' && <Suspense fallback={<div className="reader-message">{t('loading')}</div>}>
         {work==='map' && <PaperMap {...workProps} paper={active} split={split} toggleSplit={()=>setSplit(!split)} focus={focus} setFocus={setFocus}/>}
         {work==='questions' && <QuestionBank {...workProps} focus={focus} setFocus={setFocus}/>}
         {work==='evidence' && <EvidenceBank {...workProps} focus={focus} setFocus={setFocus}/>}
       </Suspense>}
+      {research&&<Suspense fallback={<div className="reader-message">{t('loading')}</div>}>
+        {research==='home'&&<Home k={r} active={active} papers={papers} snapshot={intelligenceState} knowledge={snapshot.items}
+          close={returnReader} read={paper=>{returnReader();open(paper)}} go={openResearch} importPdf={()=>input.current?.click()}
+          configure={()=>setShowSettings(true)} newIdea={()=>{setIdeaSeed(record('idea','',{stage:'exploring'}));openResearch('ideas')}}
+          newProject={()=>setEditor({item:newItem('project')})}/>}
+        {research==='smart'&&<SmartRead {...companion} claims={snapshot.items.filter(item=>item.kind==='proposition')} goInbox={()=>openResearch('inbox')}/>}
+        {research==='inbox'&&<Inbox rows={intelligenceState.inbox} sources={inboxSources} papers={papers} library={snapshot.items}
+          k={r} close={returnReader} refresh={combinedRefresh} jump={jumpIntelligence}/>}
+        {research==='skills'&&<Skills k={r} records={intelligenceState.records} builtins={intelligenceState.builtins} refresh={combinedRefresh}
+          close={returnReader} invoke={id=>openCopilot(undefined,'/'+id)}/>}
+        {research==='ideas'&&<Ideas k={r} key={ideaSeed?.id||'ideas'} seed={ideaSeed} records={intelligenceState.records} papers={papers}
+          knowledge={snapshot.items} refresh={combinedRefresh} close={returnReader} openCopilot={prompt=>openCopilot(undefined,prompt)}/>}
+        {research==='help'&&<Help k={r} close={returnReader} go={openResearch} external={external} zh={settings.language==='zh'}/>}
+      </Suspense>}
+      {copilot&&<Suspense fallback={null}><Copilot {...companion} capture={copilotCapture} seed={copilotSeed}
+        close={()=>setCopilot(false)}/></Suspense>}
     </div>
     <footer className="app-footer">
       <span><HardDrive size={13}/>{t('local')}</span>

@@ -11,10 +11,10 @@ import type { T } from './i18n'
 
 const actions: Mode[] = ['plain','term','logic','method','formula','algorithm','background','evidence','critique','academic','literal']
 
-export default function Popover({ capture, title, settings, t, pinned, setPinned, close, configure, mark, addNote, toast, priority, k, collect }:
+export default function Popover({ capture, title, settings, t, pinned, setPinned, close, configure, mark, addNote, toast, priority, k, collect, researchLabel, discuss, idea }:
   {capture: Capture; title: string; settings: Settings; t: T; pinned: boolean; setPinned: (value: boolean) => void;
     close: () => void; configure: () => void; mark: (color: Color, kind: 'highlight' | 'underline') => void;
-    addNote: (value?: string) => void; toast: (value: string) => void; priority: Mode; k:K; collect:(kind:CaptureKind, translation?:string)=>void}) {
+    addNote: (value?: string) => void; toast: (value: string) => void; priority: Mode; k:K; collect:(kind:CaptureKind, translation?:string)=>void; researchLabel:K; discuss:()=>void; idea:()=>void}) {
   const element = useRef<HTMLElement>(null)
   const hostSize = () => ({width:innerWidth, height:innerHeight})
   const initial = placePopover(capture.box, Math.min(375, innerWidth - 24), 235, hostSize())
@@ -114,6 +114,8 @@ export default function Popover({ capture, title, settings, t, pinned, setPinned
     {captureMenu && <div className="capture-menu">
       <button onClick={()=>mark(choice,'highlight')}>{t('highlight')}</button>
       <button onClick={()=>addNote()}>{t('newNote')}</button>
+      <button onClick={discuss}>{researchLabel('copilot')}</button>
+      <button onClick={idea}>{researchLabel('newIdea')}</button>
       <button onClick={()=>collect('node')}>{k('captureNode')}</button>
       <button onClick={()=>collect('question')}>{k('captureQuestion')} <kbd>Q</kbd></button>
       <button onClick={()=>collect('evidence',!pending && !error && ['literal','academic'].includes(label)?output:undefined)}>{k('captureEvidence')}</button>

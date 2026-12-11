@@ -2,6 +2,10 @@ import { expect,test,type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+test.beforeEach(async ({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('marginalia-v3-home','seen'))
+})
+
 const screenshotDir = resolve('../output/playwright')
 mkdirSync(screenshotDir,{recursive:true})
 

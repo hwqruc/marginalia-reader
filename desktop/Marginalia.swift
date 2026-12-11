@@ -26,7 +26,7 @@ func handleKeychain(_ arguments: [String]) -> Never {
         exit(result == errSecSuccess || result == errSecItemNotFound ? 0 : 1)
     case "write":
         let data = FileHandle.standardInput.readDataToEndOfFile()
-        guard !data.isEmpty, data.count <= 12_000 else { exit(2) }
+        guard !data.isEmpty, data.count <= 80_000 else { exit(2) }
         let fields = [kSecValueData as String: data]
         var result = SecItemUpdate(query as CFDictionary, fields as CFDictionary)
         if result == errSecItemNotFound {
@@ -175,6 +175,15 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         decisionHandler(.allow)
     }
 
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url, url.scheme == "https", url.host == "github.com",
+           url.path == "/hwqruc/marginalia-reader" || url.path.hasPrefix("/hwqruc/marginalia-reader/") {
+            NSWorkspace.shared.open(url)
+        }
+        return nil
+    }
+
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         guard frame.isMainFrame, let window else { completionHandler(nil); return }
@@ -206,10 +215,17 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         if ProcessInfo.processInfo.environment["MARGINALIA_SMOKE_TEST"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
                 webView.callAsyncJavaScript("""
+                    const home = !!document.querySelector('.home-surface');
+                    if (home) document.querySelector('.home-intro .primary')?.click();
+                    for (let step=0; step<100 && !document.querySelector('.paper canvas[data-rendered=true]'); step++) {
+                      await new Promise(resolve=>setTimeout(resolve,100));
+                    }
                     const result = {
+                      home,
                       title: document.title,
                       reader: !!document.querySelector('.paper canvas[data-rendered=true]'),
                       text: !!document.querySelector('.textLayer span'),
+                      pageNotice: document.querySelector('.page-notice')?.textContent || '',
                       folder: !!document.querySelector('button[aria-label="New folder"],button[aria-label="新建文件夹"]'),
                       workspaces: []
                     };
@@ -224,7 +240,7 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
                     return JSON.stringify(result);
                     """, arguments: [:], in: nil, in: .page) { outcome in
                         switch outcome {
-                        case .success(let result): print(result ?? "Failed to inspect the desktop reader")
+                        case .success(let result): print(result)
                         case .failure(let error): print(error.localizedDescription)
                         }
                         fflush(stdout)
