@@ -9,10 +9,13 @@ import { api } from './api'
 import { NoteEditor, PaperDetails } from './Forms'
 import type { T } from './i18n'
 import Page, { NoteEntry } from './Page'
-import { collectSelection, getPageText, openPdf } from './pdf'
+import { collectSelection, getPageText, openPdf, quoteGeometry } from './pdf'
 import Popover from './Popover'
 import type { Capture, Color, Mode, Note, Paper, Segment, Settings } from './types'
 import { download, IconButton } from './UI'
+
+import type { CaptureEntry, CaptureKind, Source, SourceJump } from './knowledge/types'
+import type { K } from './knowledge/strings'
 
 type Outline = {title:string; page:number; depth:number}
 const readingModes = {closeRead:'plain', skim:'logic', learn:'method', critical:'critique'} as const
@@ -20,9 +23,11 @@ type ReadingMode = keyof typeof readingModes
 const wholePaper: Segment = {page:0, quote:'', rects:[]}
 const emptyNotes: Note[] = []
 
-export default function Reader({ paper, settings, t, updatePaper, configure, toast, reportPage }:
+export default function Reader({ paper, settings, t, updatePaper, configure, toast, reportPage, visible, k, collect, sourceJump, questions, showQuestion }:
   {paper:Paper; settings:Settings; t:T; updatePaper:(patch:Partial<Paper>)=>Promise<void>;
-    configure:()=>void; toast:(value:string)=>void; reportPage:(page:number,offset:number)=>void}) {
+    configure:()=>void; toast:(value:string)=>void; reportPage:(page:number,offset:number)=>void;
+    visible:boolean; k:K; collect:(value:CaptureEntry)=>void; sourceJump?:SourceJump;
+    questions:{id:string;title:string;source:Source}[]; showQuestion:(id:string)=>void}) {
   const [doc, setDoc] = useState<PDFDocumentProxy>()
   const [loadError, setLoadError] = useState(false)
   const [notes, setNotes] = useState<Note[]>([])
@@ -52,6 +57,15 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
   const [details, setDetails] = useState(false)
   const [selected, setSelected] = useState('')
   const selectedPage = notes.find((note) => note.id === selected)?.page
+  const [batch,setBatch] = useState<string[] | null>(null)
+  const questionsByPage = useMemo(() => {
+    const groups = new Map<number,typeof questions>()
+    for (const question of questions) {
+      const page = question.source.page
+      groups.set(page,[...(groups.get(page) ?? []),question])
+    }
+    return groups
+  },[questions])
   const [panel, setPanel] = useState<'outline' | 'notes' | 'search' | 'view' | ''>('')
   const [outline, setOutline] = useState<Outline[]>([])
   const [query, setQuery] = useState('')
@@ -116,7 +130,9 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
 
   useEffect(() => {
     if (!scroll) return
-    const resize = () => setSize({width:scroll.clientWidth,height:scroll.clientHeight})
+    const resize = () => {
+      if (scroll.clientWidth && scroll.clientHeight) setSize({width:scroll.clientWidth,height:scroll.clientHeight})
+    }
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(scroll)
@@ -130,7 +146,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
   }, [doc, scroll, jump])
 
   useEffect(() => {
-    if (!scroll || !doc) return
+    if (!scroll || !doc || !visible) return
     let frame = 0
     const onScroll = () => {
       cancelAnimationFrame(frame)
@@ -156,7 +172,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
     }
     scroll.addEventListener('scroll', onScroll, {passive:true})
     return () => {scroll.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame)}
-  }, [doc, scroll, pinned])
+  }, [doc, scroll, pinned, visible])
 
   useEffect(() => {reportPage(page,offset)}, [page, offset, reportPage])
   useEffect(() => {
@@ -164,6 +180,48 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
     const timer = window.setTimeout(() => void updatePaper({page,offset}).catch(() => toast(t('unsaved'))), 220)
     return () => window.clearTimeout(timer)
   }, [doc, page, offset, paper.page, paper.offset, t, toast, updatePaper])
+
+  useEffect(() => {
+    if (!doc || !scroll || !visible || !sourceJump || sourceJump.source.paper !== paper.id) return
+    const source = sourceJump.source
+    const row = scroll.querySelector<HTMLElement>(`[data-page-row="${source.page}"]`)
+    const surface = row?.querySelector<HTMLElement>('.paper')
+    if (!row || !surface) return
+    setCapture(null)
+    scroll.scrollTo({top:Math.max(0,row.offsetTop+(source.rects[0]?.y ?? 0)*surface.offsetHeight-130)})
+    const overlay = document.createElement('div')
+    overlay.className = 'source-flash-group'
+    overlay.setAttribute('aria-hidden','true')
+    const show = () => {
+      const layer = surface.querySelector('.textLayer')
+      const rects = source.rects.length ? source.rects : layer ? quoteGeometry(layer,source.quote,surface.getBoundingClientRect()) : []
+      if (!rects.length || overlay.childElementCount) return
+      for (const rect of rects) {
+        const box = document.createElement('span')
+        Object.assign(box.style,{left:`${rect.x*100}%`,top:`${rect.y*100}%`,width:`${rect.w*100}%`,height:`${rect.h*100}%`})
+        overlay.appendChild(box)
+      }
+      surface.appendChild(overlay)
+      scroll.scrollTo({top:Math.max(0,row.offsetTop+rects[0].y*surface.offsetHeight-130)})
+    }
+    const observer = new MutationObserver(show)
+    observer.observe(surface,{childList:true,subtree:true})
+    show()
+    const timer = window.setTimeout(()=>{observer.disconnect();overlay.remove()},4500)
+    return ()=>{window.clearTimeout(timer);observer.disconnect();overlay.remove()}
+  },[doc,scroll,visible,paper.id,sourceJump])
+
+  function collectSelectionFor(kind:CaptureKind,translation='') {
+    if (!capture) return
+    collect({kind,paper:paper.id,sources:capture.segments.map(segment=>({...segment,paper:paper.id,
+      context:capture.context,translation:capture.segments.length===1?translation:''}))})
+    closeCapture()
+  }
+
+  function collectNotes(kind:CaptureKind, selectedNotes:Note[]) {
+    collect({kind,paper:paper.id, anchors:selectedNotes.flatMap(note=>note.anchor_id?[note.anchor_id]:[]),
+      sources:selectedNotes.filter(note=>!note.anchor_id && note.page>0).map(({page,quote,rects})=>({paper:paper.id,page,quote,rects}))})
+  }
 
   function captureText(term = false) {
     if (!scroll || pinned) return
@@ -236,6 +294,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
   }, [scroll,jump])
 
   useEffect(() => {
+    if (!visible) return
     const onPointer = (event: PointerEvent) => {
       if (event.target instanceof Element && event.target.closest('[data-selection-panel], dialog')) return
       if (!pinned) setCapture(null)
@@ -255,6 +314,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
         requestAnimationFrame(() => captureText())
       }
       if (!capture) return
+      if (event.key.toLowerCase() === 'q') {event.preventDefault(); collectSelectionFor('question')}
       if (event.key.toLowerCase() === 'h') {event.preventDefault(); mark('yellow','highlight')}
       if (event.key.toLowerCase() === 'n') {event.preventDefault(); fromSelection()}
     }
@@ -378,15 +438,23 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
       {panel === 'notes' && <>
         <div className="panel-actions">
           <button className="secondary" onClick={() => setEditing(draft(wholePaper))}><Plus size={14}/>{t('paperNote')}</button>
+          <button type="button" className="secondary" onClick={()=>setBatch(batch?null:[])}>{k('selectHighlights')}</button>
           <button className="secondary" onClick={exportNotes} disabled={!notes.length}>{t('export')}</button>
         </div>
         <input className="note-search" aria-label={t('searchNotes')} placeholder={t('searchNotes')} value={query} onChange={(event) => setQuery(event.target.value)}/>
         {!noteIndex.length && <p>{t('noNotes')}</p>}
-        {noteIndex.map((note) => <button className="panel-row result" key={note.id}
+        {batch && <button className="secondary" disabled={!batch.length}
+          onClick={()=>{collectNotes('evidence',notes.filter(note=>batch.includes(note.id)));setBatch(null)}}>{k('batchEvidence')}</button>}
+        {noteIndex.map((note) => <div className="annotation-row" key={note.id}>
+          {batch && note.page>0 && <input type="checkbox" aria-label={note.quote} checked={batch.includes(note.id)}
+            onChange={event=>setBatch(event.target.checked?[...batch,note.id]:batch.filter(id=>id!==note.id))}/>}
+          <button className="panel-row result"
           onClick={() => {if(note.page) {locate(note); setPanel('')} else setEditing(note)}}>
           <b><span className="note-dot" data-color={note.color}/>{note.page ? `${t('page')} ${note.page}` : t('wholePaper')}</b>
           <span>{(note.text || note.quote).replace(/\*\*/g,'').slice(0,100)}</span>
-        </button>)}
+        </button>
+        {!batch && note.page>0 && <IconButton label={k('captureNode')} onClick={()=>collectNotes('node',[note])}><Plus/></IconButton>}
+        </div>)}
       </>}
     </section>}
     <div className={`reader-scroll ${narrow ? 'narrow' : ''}`} ref={setScroll}
@@ -431,12 +499,13 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
           notes={notesByPage.get(index+1) ?? emptyNotes} margins={margins}
           selected={selectedPage === index+1 ? selected : ''} t={t}
           edit={setEditing} remove={removeNote} collapse={collapseNote}
+          questions={questionsByPage.get(index+1)} showQuestion={showQuestion} questionLabel={k('question')}
           locate={locate}/>)}
       </>}
     </div>
     {capture && <Popover key={capturedAt} capture={capture} title={paper.title} settings={settings} t={t}
       pinned={pinned} setPinned={setPinned} close={closeCapture} configure={configure}
-      mark={mark} addNote={fromSelection} toast={toast} priority={readingModes[mode] as Mode}/>}
+      mark={mark} addNote={fromSelection} k={k} collect={collectSelectionFor} toast={toast} priority={readingModes[mode] as Mode}/>}
     {editing && <NoteEditor note={editing} t={t} save={saveNote} close={() => setEditing(undefined)}
       remove={editing.created ? () => void remove(editing) : undefined}/>}
     {details && <PaperDetails paper={paper} t={t} save={updatePaper} close={() => setDetails(false)}/>}

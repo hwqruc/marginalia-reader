@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowDownWideNarrow, BookOpen, CircleCheck, Clock3, FileText, Folder, FolderPlus, HardDrive,
+  ArrowDownWideNarrow, BookOpen, CircleCheck, CircleHelp, Clock3, GitBranch, Files, FileText, Folder, FolderPlus, HardDrive,
   Languages, LibraryBig, PanelLeft, Plus, Search, Settings2, Star, X,
 } from 'lucide-react'
 import { api } from './api'
@@ -10,6 +10,16 @@ import { inspect } from './pdf'
 import Reader from './Reader'
 import { defaults, modelReady, type Paper, type Settings } from './types'
 import { IconButton } from './UI'
+
+import EntryEditor from './knowledge/EntryEditor'
+import { knowledgeApi, useKnowledge } from './knowledge/store'
+import { knowledgeText } from './knowledge/strings'
+import { newItem, type CaptureEntry, type CaptureKind, type Item, type Source, type SourceInput, type SourceJump, type Workspace } from './knowledge/types'
+import './knowledge/style.css'
+
+const PaperMap = lazy(()=>import('./knowledge/PaperMap'))
+const QuestionBank = lazy(()=>import('./knowledge/QuestionBank'))
+const EvidenceBank = lazy(()=>import('./knowledge/EvidenceBank'))
 
 type Filter = 'all' | 'recent' | 'favorites' | `folder:${string}`
 
@@ -29,6 +39,11 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [session, setSession] = useState(localSession)
   const [settings, setSettings] = useState<Settings>(defaults)
+  const [work,setWork] = useState<Workspace>('read')
+  const [split,setSplit] = useState(false)
+  const [focus,setFocus] = useState('')
+  const [editor,setEditor] = useState<{item:Item;sources?:SourceInput[];target?:string;converted?:Item}>()
+  const [sourceJump,setSourceJump] = useState<SourceJump>()
   const [showSettings, setShowSettings] = useState(false)
   const [library, setLibrary] = useState(() => innerWidth > 760)
   const [filter, setFilter] = useState<Filter>('all')
@@ -49,6 +64,10 @@ export default function App() {
     setMessage(value); window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setMessage(''), 4000)
   }, [])
+
+  const k=useMemo(()=>knowledgeText(settings.language),[settings.language])
+  const knowledgeError=useCallback(()=>toast(k('failed')),[k,toast])
+  const {snapshot,refresh}=useKnowledge(knowledgeError)
 
   useEffect(() => {
     let live = true
@@ -147,6 +166,62 @@ export default function App() {
     setSettings(await api.saveSettings(next))
   }
 
+  function openWorkspace(next:Workspace) {
+    setFocus('')
+    setWork(next)
+    if (next==='read') setSourceJump(undefined)
+  }
+
+  function jump(source:Source) {
+    const paper=papers.find(item=>item.id===source.paper)
+    if(!paper)return
+    if(activeId!==paper.id)open(paper)
+    if(work!=='map'||!split)setWork('read')
+    setSourceJump(previous=>({source,sequence:(previous?.sequence ?? 0)+1}))
+  }
+
+  function collect(value:CaptureEntry) {
+    const {kind,paper,sources,anchors}=value
+    const item=newItem(kind,{
+      paper:kind==='node'?paper:null,anchors:anchors ?? [],
+      title:kind==='node'?sources?.[0]?.quote.slice(0,95) ?? '':'',
+      status:kind==='question'?'pending':'',
+      category:kind==='node'?'challenge':kind==='question'?'other':'',
+      x:30+(snapshot.items.filter(entry=>entry.kind==='node' && entry.paper===paper).length%3)*228,
+      y:36+Math.floor(snapshot.items.filter(entry=>entry.kind==='node' && entry.paper===paper).length/3)*128,
+    })
+    if(kind==='question') {
+      void knowledgeApi.save(item,sources).then(async saved=>{
+        setEditor({item:saved});await refresh()
+      }).catch(knowledgeError)
+    } else setEditor({item,sources})
+  }
+
+  function convert(item:Item,kind:CaptureKind|'proposition') {
+    setEditor({item:newItem(kind,{
+      title:item.title || (kind==='proposition'?'':undefined) || '',
+      anchors:item.anchors, text:item.text,
+      status:kind==='question'?'pending':'',
+      category:kind==='question'?'research':'',
+    }), converted:kind==='proposition'&&item.kind==='question'?item:undefined})
+  }
+
+  const readerQuestions=useMemo(()=>{
+    if(!activeId)return []
+    const sourceById=new Map(snapshot.sources.map(source=>[source.id,source]))
+    return snapshot.items.filter(item=>item.kind==='question').flatMap(item=>{
+      const source=item.anchors.map(id=>sourceById.get(id)).find(source=>source?.paper===activeId)
+      return source?[{id:item.id,title:item.title,source}]:[]
+    })
+  },[activeId,snapshot])
+
+  const showQuestion=useCallback((id:string)=>{
+    setWork('questions');setFocus(id)
+  },[])
+  const readerVisible=work==='read'||(work==='map'&&split)
+  const workProps={snapshot,papers,k,ready:modelReady(settings),refresh,close:()=>openWorkspace('read'),
+    edit:(item:Item,target?:string)=>setEditor({item,target}),jump,convert}
+
   const folders = [...new Set([...savedFolders,...papers.flatMap((paper) => {
     const path = paper.folder.split('/').map((part) => part.trim()).filter(Boolean)
     return path.map((_, index) => path.slice(0,index+1).join('/'))
@@ -192,6 +267,11 @@ export default function App() {
         <IconButton label={t('import')} onClick={() => input.current?.click()} disabled={uploading}><Plus/></IconButton>
       </div>
       <div className="header-actions">
+        <nav className="workspace-nav" aria-label={k('details')}>
+          {([{key:'map',Icon:GitBranch},{key:'questions',Icon:CircleHelp},{key:'evidence',Icon:Files}] as const).map(({key,Icon})=>
+            <IconButton className={`workspace-icon ${key}`} key={key} aria-pressed={work===key} label={k(key)}
+              onClick={()=>openWorkspace(work===key?'read':key)}><Icon/></IconButton>)}
+        </nav>
         <button className="language-button" aria-label={t('language')} title={t('language')}
           onClick={() => void saveSettings({...settings,language:settings.language==='en'?'zh':'en'}).catch(() => toast(t('unsaved')))}>
           <Languages size={16}/>{settings.language==='en'?'EN':'简'}
@@ -200,7 +280,7 @@ export default function App() {
       </div>
     </header>
     <div className="app-body">
-      {library && <aside className="library">
+      {library && work==='read' && <aside className="library">
         <header className="library-header"><h1>{t('library')}</h1><LibraryBig size={17}/></header>
         <label className="library-search"><Search size={16}/><input aria-label={t('searchLibrary')}
           placeholder={t('searchLibrary')} value={query} onChange={(event) => setQuery(event.target.value)}/>
@@ -239,10 +319,16 @@ export default function App() {
           <button className="import-button" onClick={() => input.current?.click()} disabled={uploading}><Plus size={17}/>{t(uploading?'uploading':'import')}</button>
         </div>
       </aside>}
-      {active ? <Reader key={active.id} paper={active}
-        settings={settings} t={t} updatePaper={updateActive} configure={() => setShowSettings(true)} toast={toast} reportPage={reportPage}/>
-        : <section className="empty"><BookOpen size={36}/><h1>{t('emptyTitle')}</h1><p>{t('emptyText')}</p>
+      {active ? <div className={`reader-host ${work==='map'&&split?'split-reader':''}`} hidden={!readerVisible}><Reader key={active.id} paper={active}
+        settings={settings} t={t} updatePaper={updateActive} configure={() => setShowSettings(true)} toast={toast} reportPage={reportPage} visible={readerVisible}
+        k={k} collect={collect} sourceJump={sourceJump} questions={readerQuestions} showQuestion={showQuestion}/></div>
+        : readerVisible && <section className="empty"><BookOpen size={36}/><h1>{t('emptyTitle')}</h1><p>{t('emptyText')}</p>
           <button className="primary" onClick={() => input.current?.click()} disabled={uploading}><Plus size={16}/>{t('import')}</button></section>}
+      {work!=='read' && <Suspense fallback={<div className="reader-message">{t('loading')}</div>}>
+        {work==='map' && <PaperMap {...workProps} paper={active} split={split} toggleSplit={()=>setSplit(!split)} focus={focus} setFocus={setFocus}/>}
+        {work==='questions' && <QuestionBank {...workProps} focus={focus} setFocus={setFocus}/>}
+        {work==='evidence' && <EvidenceBank {...workProps} focus={focus} setFocus={setFocus}/>}
+      </Suspense>}
     </div>
     <footer className="app-footer">
       <span><HardDrive size={13}/>{t('local')}</span>
@@ -265,6 +351,14 @@ export default function App() {
         setSavedFolders(await api.createFolder(normalized))
         setQuery('')
         setFilter(`folder:${normalized}`)
+      }}/>}
+    {editor && <EntryEditor key={editor.item.id} item={editor.item} sources={editor.sources}
+      library={snapshot.items} k={k} initialTarget={editor.target} close={()=>setEditor(undefined)}
+      finish={async saved=>{
+        if(editor.converted && saved.kind==='proposition') {
+          await knowledgeApi.save({...editor.converted,status:'converted'})
+        }
+        await refresh();setFocus(saved.id);setEditor(undefined);toast(k('saved'))
       }}/>}
     {showSettings && <Preferences settings={settings} save={saveSettings} close={() => setShowSettings(false)} t={t}/>}
   </main>

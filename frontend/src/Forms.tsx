@@ -5,10 +5,12 @@ import { colors } from './types'
 import type { T } from './i18n'
 import { translate } from './api'
 import { Dialog } from './UI'
+import { knowledgeText } from './knowledge/strings'
 
 export function Preferences({ settings, save, close, t }:
   {settings: Settings; save: (settings:Settings & {key?:string;remember?:boolean}) => Promise<void>; close: () => void; t: T}) {
   const [draft, setDraft] = useState(settings)
+  const k = knowledgeText(settings.language)
   const [key, setKey] = useState<string>()
   const [remember, setRemember] = useState(settings.canRemember)
   const [advanced, setAdvanced] = useState(settings.provider === 'custom')
@@ -83,6 +85,10 @@ export function Preferences({ settings, save, close, t }:
               onChange={(event) => setDraft({...draft,base:event.target.value})}/></label>}
             <label>{t('model')}<input value={draft.model} placeholder={t('defaultModel')}
               onChange={(event) => setDraft({...draft,model:event.target.value})}/></label>
+            {(['map_model','question_model','evidence_model'] as const).map((field,index)=>
+              <label key={field}>{k(['map','questions','evidence'][index])}
+                <input maxLength={200} value={draft[field]} placeholder={t('defaultModel')}
+                  onChange={event=>setDraft({...draft,[field]:event.target.value})}/></label>)}
             {(['temperature','tokens','timeout'] as const).map((field, index) => <label key={field}>
               {t(field)}<input type="number" min={[0,32,3][index]} max={[2,16000,120][index]}
                 step={index ? 1 : 0.1} value={draft[field]} onChange={(event) => setDraft({...draft,[field]:Number(event.target.value)})}/></label>)}

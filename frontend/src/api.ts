@@ -11,7 +11,7 @@ async function request(path: string, init?: RequestInit) {
   return response
 }
 
-async function json<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function json<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await request(path, {
     method,
     ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
@@ -35,7 +35,11 @@ export const api = {
     return response.json()
   },
   notes: (id: string) => json<Note[]>(`/papers/${id}/notes`),
-  saveNote: (paper: string, note: Note) => json<Note>(`/papers/${paper}/notes/${note.id}`, 'PUT', note),
+  saveNote: (paper: string, note: Note) => {
+    const data = {...note}
+    delete data.anchor_id
+    return json<Note>(`/papers/${paper}/notes/${note.id}`, 'PUT', data)
+  },
   deleteNote: (paper: string, note: string) => json(`/papers/${paper}/notes/${note}`, 'DELETE'),
   settings: () => json<Settings>('/settings'),
   saveSettings: (settings: Settings & {key?: string; remember?: boolean}) => {
@@ -47,14 +51,18 @@ export const api = {
   },
 }
 
-type Event = {text?: string; done?: boolean; error?: string; status?: number; cached?: boolean}
+export type StreamEvent = {text?: string; done?: boolean; error?: string; status?: number; cached?: boolean; result?:unknown; usage?:{total_tokens?:number; prompt_tokens?:number; completion_tokens?:number}}
 type AiRequest = {text: string; title: string; context: string; mode?: Mode; refresh?: boolean}
 
 export async function translate(
-  body: AiRequest | null, signal: AbortSignal, update: (part: Event) => void,
+  body: AiRequest | null, signal: AbortSignal, update: (part: StreamEvent) => void,
 ) {
-  const response = await request(body ? '/translate' : '/model/test', {
-    method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}),
+  return stream(body ? '/translate' : '/model/test', body ?? {}, signal, update)
+}
+
+export async function stream(path:string, body:unknown, signal:AbortSignal, update:(event:StreamEvent)=>void) {
+  const response = await request(path, {
+    method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
   if (!response.body) throw new Error('Empty response')
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -69,7 +77,7 @@ export async function translate(
       buffer = lines.pop() ?? ''
       for (const line of lines) {
         if (!line) continue
-        const event: Event = JSON.parse(line)
+        const event: StreamEvent = JSON.parse(line)
         if (event.error) throw new Error(event.status ? String(event.status) : event.error)
         update(event)
         complete ||= Boolean(event.done)

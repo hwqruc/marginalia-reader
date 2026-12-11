@@ -1,23 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, AudioLines, Copy, GripVertical, Highlighter, Languages, LoaderCircle, Pin, PinOff,
+import { ArrowRight, AudioLines, BookmarkPlus, Copy, GripVertical, Highlighter, Languages, LoaderCircle, Pin, PinOff,
   RotateCcw, ScanText, Settings2, StickyNote, Underline, X } from 'lucide-react'
 import { translate } from './api'
 import { placePopover } from './pdf'
 import { colors, modelReady, type Capture, type Color, type Mode, type Settings } from './types'
 import { copy, IconButton } from './UI'
+import type { CaptureKind } from './knowledge/types'
+import type { K } from './knowledge/strings'
 import type { T } from './i18n'
 
 const actions: Mode[] = ['plain','term','logic','method','formula','algorithm','background','evidence','critique','academic','literal']
 
-export default function Popover({ capture, title, settings, t, pinned, setPinned, close, configure, mark, addNote, toast, priority }:
+export default function Popover({ capture, title, settings, t, pinned, setPinned, close, configure, mark, addNote, toast, priority, k, collect }:
   {capture: Capture; title: string; settings: Settings; t: T; pinned: boolean; setPinned: (value: boolean) => void;
     close: () => void; configure: () => void; mark: (color: Color, kind: 'highlight' | 'underline') => void;
-    addNote: (value?: string) => void; toast: (value: string) => void; priority: Mode}) {
+    addNote: (value?: string) => void; toast: (value: string) => void; priority: Mode; k:K; collect:(kind:CaptureKind, translation?:string)=>void}) {
   const element = useRef<HTMLElement>(null)
   const hostSize = () => ({width:innerWidth, height:innerHeight})
   const initial = placePopover(capture.box, Math.min(375, innerWidth - 24), 235, hostSize())
   const [position, setPosition] = useState(initial)
   const [dragged, setDragged] = useState(false)
+  const [captureMenu,setCaptureMenu] = useState(false)
   const [original, setOriginal] = useState(false)
   const [choice, setChoice] = useState<Color>('yellow')
   const [request, setRequest] = useState<{mode?: Mode; version: number} | null>(
@@ -103,10 +106,18 @@ export default function Popover({ capture, title, settings, t, pinned, setPinned
       <IconButton label={t('highlight')} onClick={() => mark(choice,'highlight')}><Highlighter/></IconButton>
       <IconButton label={t('underline')} onClick={() => mark(choice,'underline')}><Underline/></IconButton>
       <IconButton label={t('newNote')} onClick={() => addNote()}><StickyNote/></IconButton>
+      <IconButton label={k('capture')} aria-expanded={captureMenu} onClick={()=>setCaptureMenu(!captureMenu)}><BookmarkPlus/></IconButton>
       <div className="swatches" aria-label={t('marks')}>{colors.map((color) =>
         <button key={color} data-color={color} aria-pressed={choice === color} aria-label={t(color)}
           title={t(color)} onClick={() => setChoice(color)}/>)}</div>
     </div>
+    {captureMenu && <div className="capture-menu">
+      <button onClick={()=>mark(choice,'highlight')}>{t('highlight')}</button>
+      <button onClick={()=>addNote()}>{t('newNote')}</button>
+      <button onClick={()=>collect('node')}>{k('captureNode')}</button>
+      <button onClick={()=>collect('question')}>{k('captureQuestion')} <kbd>Q</kbd></button>
+      <button onClick={()=>collect('evidence',!pending && !error && ['literal','academic'].includes(label)?output:undefined)}>{k('captureEvidence')}</button>
+    </div>}
     {ready && <div className="translation-actions ai-actions">
       <IconButton label={t('translate')} onClick={() => run()}><Languages/></IconButton>
       <IconButton label={t('explain')} onClick={() => run(priority)}><AudioLines/></IconButton>

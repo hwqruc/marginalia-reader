@@ -15,6 +15,7 @@ async function configure(page: Page, modelId = 'fixture') {
 async function select(page: Page, text: string) {
   const target = page.locator('.textLayer span').filter({hasText:text}).first()
   await target.scrollIntoViewIfNeeded()
+  await target.evaluate(() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
   const rect = (await target.boundingBox())!
   await page.mouse.move(rect.x+1,rect.y+rect.height/2)
   await page.mouse.down()

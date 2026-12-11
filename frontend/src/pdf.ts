@@ -111,3 +111,29 @@ export function placePopover(anchor: Pick<DOMRect, 'left' | 'top' | 'bottom'>,
     y: Math.max(gutter, Math.min(ideal, viewport.height - height - gutter)),
   }
 }
+
+/** Resolve a verified model quotation in the live text layer without changing PDF text. */
+export function quoteGeometry(layer:Element, quote:string, bounds:DOMRect) {
+  const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+  const chars:{value:string; node:Node; offset:number}[] = []
+  for (let node=walker.nextNode();node;node=walker.nextNode()) {
+    if (node.nodeName==='BR' && chars.at(-1)?.value!==' ') chars.push({value:' ',node,offset:0})
+    if (node.nodeType!==Node.TEXT_NODE) continue
+    const value = node.nodeValue ?? ''
+    for (let offset=0;offset<value.length;offset++) {
+      const character = /\s/.test(value[offset]) ? ' ' : value[offset]
+      if (character!==' ' || chars.at(-1)?.value!==' ') chars.push({value:character,node,offset})
+    }
+  }
+  const value = chars.map(item=>item.value).join('')
+  const exact = cleanText(quote)
+  const index = value.indexOf(exact)
+  if (index<0 || value.indexOf(exact,index+1)>=0) return []
+  const first=chars[index],last=chars[index+exact.length-1]
+  if (first.node.nodeType!==Node.TEXT_NODE || last.node.nodeType!==Node.TEXT_NODE) return []
+  const range=document.createRange()
+  range.setStart(first.node,first.offset);range.setEnd(last.node,last.offset+1)
+  return [...range.getClientRects()].filter(rect=>rect.width>1 && rect.width<bounds.width && rect.height>2)
+    .map(rect=>({x:(rect.left-bounds.left)/bounds.width,y:(rect.top-bounds.top)/bounds.height,
+      w:rect.width/bounds.width,h:rect.height/bounds.height}))
+}

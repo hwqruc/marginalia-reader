@@ -5,6 +5,7 @@ export type Segment = { page: number; rects: Rect[]; quote: string }
 export type Capture = { segments: Segment[]; text: string; box: DOMRect; context: string; mode?: Mode }
 
 export interface Note extends Segment {
+  anchor_id?: string | null
   id: string
   color: Color
   mark: 'highlight' | 'underline'
@@ -31,12 +32,13 @@ export interface Settings {
   language: Lang; target: string; theme: 'light' | 'warm' | 'dark'; auto: boolean
   style: 'academic' | 'literal' | 'plain'; base: string; model: string; temperature: number
   tokens: number; timeout: number; prompt: string; hasKey: boolean
+  map_model: string; question_model: string; evidence_model: string
   provider: Provider; canRemember: boolean; keySaved: boolean
 }
 
 export const defaults: Settings = {
   language: 'en', target: 'Simplified Chinese', theme: 'light', auto: true, style: 'academic',
-  base: '', model: '', temperature: 0.2, tokens: 1800, timeout: 35, prompt: '', hasKey: false, provider:'off', canRemember:false, keySaved:false,
+  base: '', model: '', map_model:'', question_model:'', evidence_model:'', temperature: 0.2, tokens: 1800, timeout: 35, prompt: '', hasKey: false, provider:'off', canRemember:false, keySaved:false,
 }
 
 export function modelReady(settings: Settings) {

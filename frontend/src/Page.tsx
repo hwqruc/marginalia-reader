@@ -7,6 +7,7 @@ import 'pdfjs-dist/web/pdf_viewer.css'
 import type { T } from './i18n'
 import type { Note } from './types'
 import { IconButton } from './UI'
+import type { Source } from './knowledge/types'
 
 export function NoteEntry({ note, t, selected, edit, remove, collapse, locate, style }:
   {note: Note; t: T; selected: boolean; edit: () => void; remove: () => void;
@@ -66,9 +67,10 @@ function watchPage(root: HTMLElement, page: HTMLElement, handler: Visible) {
   }
 }
 
-const Page = memo(function Page({ doc, number, width, initialRatio, root, notes, margins, selected, t, edit, remove, collapse, locate }:
+const Page = memo(function Page({ doc, number, width, initialRatio, root, notes, margins, selected, t, edit, remove, collapse, locate, questions, showQuestion, questionLabel }:
   {doc: PDFDocumentProxy; number: number; width: number; initialRatio: number;
     root: HTMLElement; notes: Note[]; margins: boolean; selected: string; t: T;
+    questions?: {id:string;title:string;source:Source}[]; showQuestion:(id:string)=>void; questionLabel:string;
     edit: (note: Note) => void; remove: (note: Note) => void; collapse: (note: Note) => void; locate: (note: Note) => void}) {
   const outer = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -159,6 +161,10 @@ const Page = memo(function Page({ doc, number, width, initialRatio, root, notes,
               onClick={() => note.text ? locate(note) : edit(note)}
               style={{left:`${rect.x*100}%`, top:`${rect.y*100}%`, width:`${rect.w*100}%`, height:`${rect.h*100}%`}}/>))}
         </div>
+        {margins && questions?.map((entry,index)=><button key={entry.id} className="question-marker" type="button"
+          style={{top:`calc(${(entry.source.rects[0]?.y ?? 0.02)*100}% + ${index%3*3}px)`}}
+          aria-label={entry.title || questionLabel} title={entry.title || questionLabel}
+          onClick={()=>showQuestion(entry.id)}>?</button>)}
         {notice && <div className="page-notice"><BookOpen size={15}/>{t(notice)}</div>}
       </>}
     </div>
