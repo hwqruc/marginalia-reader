@@ -138,3 +138,53 @@ def test_provider_key_only_resolves_preset_and_keeps_key_out_of_response(client,
     assert response.json()["keySaved"]
     assert "fixture-key" not in response.text
     assert client.get("/api/settings").json()["keySaved"]
+
+
+def test_knowledge_migration_and_shared_anchor_round_trip(client):
+    paper, _ = import_pdf(client)
+    uid = str(uuid4())
+    note = {"id":uid,"page":1,"quote":"Exact source","rects":[{"x":.1,"y":.2,"w":.14,"h":.03}],
+            "color":"purple","mark":"highlight","text":"Original private note","source":"user"}
+    assert client.put(f"/api/papers/{paper}/notes/{uid}",headers=LOCAL,json=note).status_code == 200
+    with store.db() as connection:
+        saved = connection.execute("SELECT data FROM annotations WHERE id=?",(uid,)).fetchone()[0]
+        for table in ("knowledge_links","knowledge_sources","knowledge_items","annotation_sources","source_anchors"):
+            connection.execute("DROP TABLE "+table)
+        connection.execute("PRAGMA user_version=2")
+    store.init()
+    with store.db() as connection:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert connection.execute("SELECT data FROM annotations WHERE id=?",(uid,)).fetchone()[0] == saved
+    note_anchor = client.get(f"/api/papers/{paper}/notes").json()[0]["anchor_id"]
+    def item(kind, **fields):
+        key = str(uuid4())
+        response = client.put(f"/api/knowledge/items/{key}",headers=LOCAL,json={"id":key,"kind":kind,**fields})
+        assert response.status_code == 200, response.text
+        return response.json()
+    question = item("question",sources=[{"paper":paper,"page":1,"quote":note["quote"],"rects":note["rects"]}])
+    evidence = item("evidence",anchors=question["anchors"])
+    assert evidence["anchors"] == question["anchors"] == [note_anchor]
+    first,second = item("proposition"),item("proposition")
+    for target,role in ((first,"supports"),(second,"challenges")):
+        response = client.put("/api/knowledge/links",headers=LOCAL,json={
+            "from_id":evidence["id"],"to_id":target["id"],"relation":role})
+        assert response.status_code == 200
+    assert client.delete("/api/knowledge/items/"+question["id"],headers=LOCAL).status_code == 200
+    snapshot = client.get("/api/knowledge").json()
+    assert len(snapshot["sources"]) == 1
+    assert {entry["relation"] for entry in snapshot["links"]} == {"supports","challenges"}
+    assert client.get(f"/api/papers/{paper}/notes").json()[0]["anchor_id"] == note_anchor
+
+
+def test_structured_ai_verifies_quote_and_filters_unknown_evidence():
+    from backend.research_ai import AnalysisRequest, validate_result
+    packet = AnalysisRequest(task="map",materials=[{"id":"test","page":7,"text":"This citation is verifiable."}])
+    result = validate_result(packet,json.dumps({"nodes":[
+        {"id":"a","title":"Claim","text":"Text","category":"finding","material":"test","quote":"This citation is verifiable."},
+        {"id":"b","title":"Fabricated","text":"Text","category":"method","material":"test","quote":"Fabricated quotation"},
+    ],"links":[{"start":"a","end":"b","relation":"supports"}]}))
+    assert [(node["page"],node["verified"]) for node in result["nodes"]] == [(7,True),(None,False)]
+    packet = AnalysisRequest(task="evidence",materials=[{"id":"known","text":"Evidence"}])
+    result = validate_result(packet,json.dumps({"findings":[
+        {"text":"Anchored","references":["known","unknown"]},{"text":"Ungrounded","references":["missing"]}]}))
+    assert result == {"findings":[{"text":"Anchored","references":["known"]}]}

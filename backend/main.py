@@ -15,6 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import credentials
+from .knowledge import router as knowledge_router
+from .research_ai import AnalysisRequest, instructions, validate_result
+from .sources import link_annotation
 from .model import MODES, PRESETS, completion, endpoint
 from .store import ID_PATTERN, PDF_DIR, ROOT, add_paper, db, init, normalize_folder, now, paper_dict, preferences, save_folder
 
@@ -32,6 +35,7 @@ async def lifespan(application):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+app.include_router(knowledge_router)
 
 
 @app.middleware("http")
@@ -89,6 +93,9 @@ class Settings(StrictModel):
     tokens: int = Field(ge=32, le=16000)
     timeout: int = Field(ge=3, le=120)
     prompt: str = Field(max_length=3000)
+    map_model: str = Field(default="",max_length=200)
+    question_model: str = Field(default="",max_length=200)
+    evidence_model: str = Field(default="",max_length=200)
     provider: Literal["off", "openai", "deepseek", "kimi", "custom"] = "custom"
     key: str | None = Field(default=None, max_length=3000, repr=False)
     remember: bool = False
@@ -257,8 +264,9 @@ def patch_paper(paper_id: str, body: PaperPatch):
 def annotations(paper_id: str):
     with db() as connection:
         get_paper(connection, paper_id)
-        return [json.loads(row[0]) for row in connection.execute(
-            "SELECT data FROM annotations WHERE paper = ? ORDER BY rowid", (paper_id,))]
+        return [{**json.loads(row["data"]), "anchor_id":row["anchor"]} for row in connection.execute(
+            """SELECT annotations.data, annotation_sources.anchor FROM annotations LEFT JOIN annotation_sources
+            ON annotation_sources.note = annotations.id WHERE paper = ? ORDER BY annotations.rowid""", (paper_id,))]
 
 
 @app.put("/api/papers/{paper_id}/notes/{note_id}")
@@ -275,7 +283,7 @@ def save_note(paper_id: str, note_id: UUID, body: Annotation):
         data["created"] = json.loads(existing["data"])["created"] if existing else now()
         connection.execute("""INSERT INTO annotations VALUES (?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET data = excluded.data""", (str(note_id), paper_id, json.dumps(data)))
-        return data
+        return {**data, "anchor_id":link_annotation(connection, paper_id, data)}
 
 
 @app.delete("/api/papers/{paper_id}/notes/{note_id}")
@@ -338,18 +346,26 @@ def desktop_start(request: Request):
     return result
 
 
-def stream(request, body, probe=False):
+def model_config(request, task=None):
     with db() as connection:
         settings = preferences(connection)
     if not (settings["base"] and settings["model"]):
         raise HTTPException(409, "Configure a model to translate")
-    if body.mode and body.mode not in MODES:
-        raise HTTPException(400, "Unknown reading action")
+    if task:
+        model_field = {"map":"map_model","question":"question_model","gaps":"question_model","evidence":"evidence_model"}[task]
+        settings["model"] = settings[model_field] or settings["model"]
     base = settings["base"]
     key = (request.app.state.keys[base] if base in request.app.state.keys else
            credentials.read(base) or os.environ.get("MARGINALIA_API_KEY", ""))
     if settings["provider"] in PRESETS and not key:
         raise HTTPException(409, "Add an API key for the selected provider.")
+    return settings,key
+
+
+def stream(request, body, probe=False):
+    settings,key = model_config(request)
+    if body.mode and body.mode not in MODES:
+        raise HTTPException(400, "Unknown reading action")
     return StreamingResponse(completion(settings, key, body.model_dump(), body.refresh, probe),
                              media_type="application/x-ndjson")
 
@@ -362,6 +378,15 @@ def translate(request: Request, body: Selection):
 @app.post("/api/model/test")
 def test_model(request: Request):
     return stream(request, Selection(text="A local model connection test."), probe=True)
+
+
+@app.post("/api/knowledge/analyze")
+def analyze(request: Request, body: AnalysisRequest):
+    settings,key = model_config(request, body.task)
+    messages = instructions(body, settings["target"])
+    return StreamingResponse(completion(
+        settings,key,None, messages=messages, validate=lambda result:validate_result(body,result),
+    ), media_type="application/x-ndjson")
 
 
 @app.get("/api/health")

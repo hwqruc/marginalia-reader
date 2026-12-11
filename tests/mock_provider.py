@@ -23,11 +23,30 @@ class Fixture(BaseHTTPRequestHandler):
         if body["model"] == "failure":
             self.reply(503)
             return
-        selected = json.loads(body["messages"][1]["content"])["selection"]
+        supplied = json.loads(body["messages"][1]["content"])
+        analysis = "materials" in supplied
+        selected = supplied.get("selection","")
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        chunks = ("译文：", selected)
+        if analysis:
+            materials = supplied["materials"]
+            if "Map the author" in body["messages"][0]["content"]:
+                material = next((item for item in materials if "Read for the work" in item["text"]), materials[0])
+                data = {"nodes":[
+                    {"id":"good","title":"Read for the work","text":"The guide asks readers to recognize a passage's task.",
+                     "category":"insight","material":material["id"],"quote":"Read for the work a passage performs."},
+                    {"id":"bad","title":"Untraceable result","text":"This node tests the missing quotation indicator.",
+                     "category":"finding","material":material["id"],"quote":"The test source has no such quotation."}],
+                     "links":[{"start":"good","end":"bad","relation":"qualifies"}]}
+            elif "Help the reader" in body["messages"][0]["content"]:
+                data = {"answer":"Start by distinguishing the observation from the reasoning it supports."}
+            else:
+                data = {"findings":[{"text":"Check whether both sources specify comparable conditions.",
+                                     "references":[item["id"] for item in materials[:2]]}]}
+            chunks = (json.dumps(data),)
+        else:
+            chunks = ("译文：", selected)
         try:
             for chunk in chunks:
                 if "Annotation turns" in selected:

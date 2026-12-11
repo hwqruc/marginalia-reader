@@ -13,6 +13,7 @@ ID_PATTERN = re.compile(r"[a-f0-9]{64}")
 
 DEFAULT_SETTINGS = {"language": "en", "target": "Simplified Chinese", "theme": "light",
                     "auto": True, "style": "academic", "base": "", "model": "", "provider": "off",
+                    "map_model": "", "question_model": "", "evidence_model": "",
                     "temperature": 0.2, "tokens": 1800, "timeout": 35, "prompt": ""}
 
 
@@ -62,12 +63,19 @@ def init():
             connection.execute("PRAGMA user_version = 2")
         for row in connection.execute("SELECT DISTINCT folder FROM papers WHERE folder != ''").fetchall():
             save_folder(connection, normalize_folder(row["folder"]))
+    if version < 3:
+        from .sources import migrate
+
+        with db() as connection:
+            migrate(connection)
     os.chmod(DATA / "library.sqlite3", 0o600)
     if os.environ.get("MARGINALIA_SKIP_SAMPLE") != "1":
         seed()
 
 
 def seed():
+    from .sources import link_annotation
+
     manifest = json.loads((ROOT / "assets" / "sample.json").read_text())
     file = ROOT / "assets" / "reading-as-a-method.pdf"
     target = PDF_DIR / f"{manifest['paper']['id']}.pdf"
@@ -80,6 +88,8 @@ def seed():
         add_paper(connection, manifest["paper"])
         connection.executemany("INSERT INTO annotations VALUES (?, ?, ?)",
                                [(note["id"], manifest["paper"]["id"], json.dumps(note)) for note in manifest["notes"]])
+        for note in manifest["notes"]:
+            link_annotation(connection, manifest["paper"]["id"], note)
 
 
 def add_paper(connection, paper):
@@ -99,6 +109,8 @@ def preferences(connection):
     stored = json.loads(row[0]) if row else {}
     if "provider" not in stored and stored.get("base"):
         stored["provider"] = "custom"
+    if stored.get("provider") == "openai" and stored.get("model") in {"gpt-5-mini","gpt-5-mini-2025-08-07"}:
+        stored["model"] = "gpt-6.1-terra"
     return {**DEFAULT_SETTINGS, **stored}
 
 
