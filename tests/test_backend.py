@@ -284,3 +284,34 @@ def test_official_identity_and_plan_scope_are_separate(client,monkeypatch):
     profile["scopes"].append(chatgpt.ALLOWANCE)
     assert client.get("/api/chatgpt").json()["sharing"]
     assert client.get("/api/chatgpt/models").json()==[{"id":"fixture-model","name":"Fixture Model"}]
+
+
+def test_chatgpt_plan_uses_system_proxy_and_responses_input(client, monkeypatch):
+    from backend import chatgpt
+    proxy="http://127.0.0.1:8888"
+    monkeypatch.setattr(chatgpt,"getproxies",lambda:{"https":proxy})
+    monkeypatch.setattr(chatgpt,"proxy_bypass",lambda host:False)
+    assert chatgpt.connection_options(chatgpt.DISCOVERY)=={"proxy":proxy}
+    assert chatgpt.connection_options("https://custom.example/v1")=={}
+    monkeypatch.setattr(chatgpt,"access_token",lambda:"fixture-plan")
+    config(client,ai_route="chatgpt",plan_model="fixture")
+    real=httpx.AsyncClient
+
+    def provider(request):
+        assert str(request.url)=="https://api.openai.com/v1/responses"
+        assert request.headers["Authorization"]=="Bearer fixture-plan"
+        payload=json.loads(request.content)
+        assert payload["input"][0]["role"]=="developer"
+        assert payload["store"] is False and payload["stream"] is True
+        return httpx.Response(200,content=(
+            b'data: {"type":"response.output_text.delta","delta":"Translated passage"}\n\n'
+            b'data: {"type":"response.completed","response":{}}\n\n'
+        ))
+
+    def open_client(**kwargs):
+        assert kwargs.pop("proxy")==proxy
+        return real(transport=httpx.MockTransport(provider),**kwargs)
+
+    with patch("backend.model.httpx.AsyncClient",side_effect=open_client):
+        response=client.post("/api/translate",headers=LOCAL,json={"text":"Example","title":"Fixture","context":""})
+    assert json.loads(response.text.splitlines()[-1])["done"]

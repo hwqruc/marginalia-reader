@@ -4,7 +4,7 @@
 
 ## 快速开始
 
-[下载 Apple Silicon 预览版](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.1/Marginalia-macOS-arm64.zip)，解压后拖到「应用程序」。预览版采用临时签名，首次打开时，macOS 可能需要你在「系统设置 → 隐私与安全性」确认。打开软件，在首页进入「首次阅读引导」，或自行导入 PDF。划选文字可翻译、加高光或写笔记，按 **Q** 可收录疑问。应用内「帮助」可以重新打开指南。
+[下载 Apple Silicon 预览版](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.2/Marginalia-macOS-arm64.zip)，解压后拖到「应用程序」。预览版采用临时签名，首次打开时，macOS 可能需要你在「系统设置 → 隐私与安全性」确认。打开软件，在首页进入「首次阅读引导」，或自行导入 PDF。划选文字可翻译、加高光或写笔记，按 **Q** 可收录疑问。应用内「帮助」可以重新打开指南。
 
 ## 模型配置与 ChatGPT
 

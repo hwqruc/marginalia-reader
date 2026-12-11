@@ -210,7 +210,7 @@ export function Help({k,close,go,external,zh}:{k:K;close:()=>void;go:(screen:Scr
     ['privacyDoc','Papers, chats and markings live on this computer. On macOS, quit the app and copy ~/Library/Application Support/Marginalia to back up. Quit again before restoring a copy. Keychain credentials are separate.'],
   ]
   return <section className="research-surface"><WorkHeader title={k('help')} k={k} close={close}/>
-    <div className="research-scroll help-page"><p className="quiet">Marginalia 0.3.0 Preview 1</p>
+    <div className="research-scroll help-page"><p className="quiet">Marginalia 0.3.0 Preview 2</p>
       {guides.map(([key,text])=><section key={key}><h2>{k(key)}</h2><p>{text}</p></section>)}
       <div className="inspector-actions"><button className="secondary" onClick={()=>go('home')}>{k('start')}</button>
         <button className="secondary" onClick={()=>go('skills')}>{k('skills')}</button>

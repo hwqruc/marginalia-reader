@@ -8,7 +8,7 @@
 
 Marginalia 是本地优先的学术阅读工作台。你可以阅读和标注 PDF、提出疑问，并围绕自己的研究命题整理证据。文献库、笔记和研究记录保存在你的 Mac 上。离线时可以阅读和手动整理，需要 AI 协助时再连接模型。
 
-**[下载 Apple Silicon 预览版](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.1/Marginalia-macOS-arm64.zip)** · macOS 13 或更新版本
+**[下载 Apple Silicon 预览版](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.2/Marginalia-macOS-arm64.zip)** · macOS 13 或更新版本
 
 ### 30 秒开始
 

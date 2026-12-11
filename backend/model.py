@@ -7,6 +7,7 @@ from math import isfinite
 import httpx
 from fastapi import HTTPException
 
+from .chatgpt import connection_options
 from .store import db, now
 
 PRESETS = {
@@ -82,7 +83,8 @@ async def completion(settings, key, body, refresh=False, probe=False, messages=N
     is_responses = settings["provider"] == "chatgpt"
     if is_responses:
         url="https://api.openai.com/v1/responses"
-        payload={"model":settings["model"],"input":messages,"store":False,"stream":True}
+        inputs=[{**message,"role":"developer"} if message["role"]=="system" else message for message in messages]
+        payload={"model":settings["model"],"input":inputs,"store":False,"stream":True}
         cache_id = hashlib.sha256(json.dumps([url, "plan", payload], sort_keys=True).encode()).hexdigest()
     if not (refresh or probe):
         with db() as connection:
@@ -102,8 +104,9 @@ async def completion(settings, key, body, refresh=False, probe=False, messages=N
     usage = None
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     try:
+        options=connection_options(url) if is_responses else {}
         async with asyncio.timeout(settings["timeout"]):
-            async with httpx.AsyncClient(follow_redirects=False, trust_env=False) as client:
+            async with httpx.AsyncClient(follow_redirects=False, trust_env=False, **options) as client:
                 async with client.stream("POST", url, json=payload, headers=headers,
                                          timeout=settings["timeout"]) as response:
                     if not response.is_success:

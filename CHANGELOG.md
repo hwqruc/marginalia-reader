@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 Preview 2
+
+- Follow the configured macOS HTTPS proxy for official ChatGPT sign-in and plan requests.
+- Show sign-in stages and send developer instructions in the format supported by ChatGPT plan usage.
+
 ## 0.3.0 Preview 1 · Research Intelligence
 
 - Adds Home, a walkthrough and in-app help.

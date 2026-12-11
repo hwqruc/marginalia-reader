@@ -6,6 +6,13 @@ import { researchText } from './labels'
 
 type Status={available:boolean;connected:boolean;sharing:boolean;account?:string;pending?:boolean;error?:string}
 type Model={id:string;name:string}
+const signInErrors:Record<string,[string,string]>={
+  authorization_failed:['Browser authorization did not complete. Try signing in again.','浏览器授权未完成，请重新登录。'],
+  exchange_failed:['OpenAI could not complete the token exchange. Try signing in again.','OpenAI 未能完成令牌交换，请重新登录。'],
+  openai_unreachable:['Marginalia could not complete its request to OpenAI. Check your network and try again.','Marginalia 未能完成与 OpenAI 的连接，请检查网络后重试。'],
+  identity_failed:['Marginalia could not verify the returned ChatGPT identity.','Marginalia 无法验证返回的 ChatGPT 账号身份。'],
+  keychain_failed:['Marginalia could not save the ChatGPT session. Check for a macOS Keychain prompt.','Marginalia 无法保存登录状态，请查看 macOS 钥匙串是否有授权提示。'],
+}
 const blank:Status={available:false,connected:false,sharing:false}
 
 export default function ChatGPTAccount({draft,change,t}:{draft:Settings;change:(draft:Settings)=>void;t:T}) {
@@ -15,6 +22,7 @@ export default function ChatGPTAccount({draft,change,t}:{draft:Settings;change:(
   const [loading,setLoading]=useState(false)
   const [welcome,setWelcome]=useState(()=>!localStorage.getItem('marginalia-plan-welcome'))
   const k=researchText(draft.language,key=>t(key as Parameters<T>[0]) ?? key)
+  const signInError=status.error && signInErrors[status.error]?.[draft.language==='zh'?1:0]
   useEffect(()=>{
     let current=true
     const read=()=>json<Status>('/chatgpt').then(result=>{if(current)setStatus(result)}).catch(()=>{})
@@ -80,6 +88,6 @@ export default function ChatGPTAccount({draft,change,t}:{draft:Settings;change:(
         </select></label>
       </div>}
     </>}
-    {(feedback||status.error)&&<p role="status" className="error">{feedback||k('failed')}</p>}
+    {(feedback||status.error)&&<p role="status" className="error">{feedback||signInError||k('failed')}</p>}
   </section>
 }

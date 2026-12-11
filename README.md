@@ -8,7 +8,7 @@
 
 Marginalia is a local-first research workspace for annotating PDFs, asking questions about papers and organizing evidence. Your library, notes and research workspace live on your Mac. Use the reader and manual knowledge tools offline, or connect an AI provider when you want help.
 
-**[Download the Apple Silicon preview](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.1/Marginalia-macOS-arm64.zip)** · macOS 13 or later
+**[Download the Apple Silicon preview](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.2/Marginalia-macOS-arm64.zip)** · macOS 13 or later
 
 ### Start in 30 seconds
 

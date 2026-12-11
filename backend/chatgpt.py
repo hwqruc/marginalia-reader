@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from tempfile import NamedTemporaryFile
 from threading import RLock
 from urllib.parse import urlencode, urlsplit
+from urllib.request import getproxies, proxy_bypass
 from uuid import uuid4
 
 import httpx
@@ -78,8 +79,18 @@ def host_id():
     return value
 
 
+def connection_options(url):
+    """Use the configured system HTTPS proxy for official OpenAI requests only."""
+    parsed = urlsplit(url)
+    hostname = parsed.hostname
+    if parsed.scheme != "https" or hostname not in {"auth.openai.com", "api.openai.com"} or proxy_bypass(hostname):
+        return {}
+    proxy = getproxies().get("https")
+    return {"proxy": proxy} if proxy else {}
+
+
 def fetch(method,url,**kwargs):
-    with httpx.Client(timeout=12,follow_redirects=False,trust_env=False) as client:
+    with httpx.Client(timeout=12,follow_redirects=False,trust_env=False,**connection_options(url)) as client:
         response = client.request(method,url,**kwargs)
         response.raise_for_status()
         return response
@@ -178,7 +189,9 @@ def start(request:Request):
         challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
         params={"client_id":attempt.client_id or "dynamic_agent_client","response_type":"code","redirect_uri":attempt.redirect,
                 "scope":SCOPES,"resource":RESOURCE,"state":state,"nonce":attempt.nonce,"code_challenge_method":"S256",
-                "code_challenge":challenge,"agent_name_hint":"Marginalia","ext_agent_host_id":host_id()}
+                "code_challenge":challenge,"ext_agent_host_id":host_id()}
+        if not attempt.client_id:
+            params["agent_name_hint"]="Marginalia"
         try:
             subprocess.run(["/usr/bin/open",AUTH+"?"+urlencode(params)],check=True,capture_output=True,timeout=8)
         except (OSError,subprocess.SubprocessError):
@@ -207,6 +220,7 @@ def callback(request:Request):
         ):
             return callback_message(False)
         request.app.state.chatgpt_attempt=None
+        stage="authorization_failed"
         try:
             if params.get("error") or len(params.getlist("code"))!=1 or len(params.getlist("client_id"))>1:
                 raise ValueError("Sign in rejected")
@@ -215,15 +229,26 @@ def callback(request:Request):
                 attempt.client_id and client_id!=attempt.client_id
             ):
                 raise ValueError("Invalid registration")
+            stage="keychain_failed"
             if not attempt.client_id:
                 persist({"client_id":client_id})
+            stage="exchange_failed"
             data=fetch("POST",TOKEN,data={"grant_type":"authorization_code","client_id":client_id,"code":params["code"],
                        "code_verifier":attempt.verifier,"redirect_uri":attempt.redirect,"resource":RESOURCE}).json()
+            stage="identity_failed"
             claims=verify_identity(data["id_token"],client_id,attempt.nonce,attempt.subject)
-            persist({"client_id":client_id,"subject":claims["sub"],"email":claims.get("email",""),
-                     **token_fields(data,{})})
+            profile={"client_id":client_id,"subject":claims["sub"],"email":claims.get("email",""),
+                     **token_fields(data,{})}
+            stage="keychain_failed"
+            persist(profile)
+        except httpx.HTTPStatusError as error:
+            request.app.state.chatgpt_error=stage if error.response.status_code in {400,401} else "openai_unreachable"
+            return callback_message(False)
+        except httpx.RequestError:
+            request.app.state.chatgpt_error="openai_unreachable"
+            return callback_message(False)
         except Exception:  # Keep provider details and credential values out of HTTP diagnostics.
-            request.app.state.chatgpt_error="authorization_failed"
+            request.app.state.chatgpt_error=stage
             return callback_message(False)
         return callback_message(True)
 
