@@ -11,7 +11,7 @@ export type Source = SourceInput & {id:string; pdf_hash:string; created:string; 
 export type Link = {from_id:string; to_id:string; relation:string; origin:Origin; explicit?:boolean}
 export type Item = {
   id:string; kind:Kind; paper:string|null; title:string; text:string; category:string; status:string
-  origin:Origin; edited:boolean; verification:'manual'|'verified'|'unverified'; unverified_quote:string
+  origin:Origin; edited:boolean; verification:'manual'|'verified'|'unverified'; unverified_quote:string; generation_key:string
   answer:string; ai_turns:Turn[]; context:string; conditions:string; limits:string; tags:string[]
   x:number; y:number; order:number; collapsed:boolean; anchors:string[]; created:string; updated:string
 }
@@ -33,7 +33,7 @@ export const builtInTemplates: Record<string,string[]> = {
 export function newItem(kind:Kind, patch:Partial<Item> = {}): Item {
   return {
     id:crypto.randomUUID(),kind,paper:null,title:'',text:'',category:'',status:'',
-    origin:'user',edited:false,verification:'manual',unverified_quote:'',answer:'',ai_turns:[],
+    origin:'user',edited:false,verification:'manual',unverified_quote:'',generation_key:'',answer:'',ai_turns:[],
     context:'',conditions:'',limits:'',tags:[],x:24,y:24,order:0,collapsed:false,anchors:[],
     created:'',updated:'',...patch,
   }

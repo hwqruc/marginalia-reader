@@ -8,3 +8,5 @@ Marginalia is a bilingual, local-first academic reader. Preserve document layout
 - Run lint, typechecking, unit, backend and Playwright tests. Visually inspect the real app and verify default, narrow, and dark layouts. Never substitute invented test outcomes or add inactive controls.
 - Keep the paper visually dominant. Avoid persistent chat, unrelated cards, marketing layouts, and large visual effects.
 - Keep the two READMEs aligned. Update `docs/implementation.md` with evidence of completed milestones, pending work, and architecture decisions.
+
+For Beyond Reading changes, consult `docs/beyond-reading.md` and `docs/beyond-reading-guide.md`. SQLite schema 3 shares source anchors across annotations, maps, questions, and evidence. Preserve explicit evidence roles per proposition. When adding an AI action, keep it user-triggered, scope its input, and validate quotations before offering a page backlink.

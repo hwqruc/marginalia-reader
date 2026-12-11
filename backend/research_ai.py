@@ -104,7 +104,7 @@ def instructions(body, language):
 def validate_result(body, raw):
     raw = raw.strip()
     if raw.startswith("```") and raw.endswith("```"):
-        raw = raw.split("\n",1)[1][:-3].strip()
+        raw = raw.partition("\n")[2][:-3].strip()
     if body.task == "question":
         return Explanation.model_validate_json(raw).model_dump()
     materials = {item.id:item for item in body.materials}

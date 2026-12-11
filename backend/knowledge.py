@@ -50,6 +50,7 @@ class Entry(Input):
     edited: bool = False
     verification: Literal["manual","verified","unverified"] = "manual"
     unverified_quote: str = Field(default="",max_length=3000)
+    generation_key: str = Field(default="",max_length=64)
     answer: str = Field(default="",max_length=30000)
     ai_turns: list[dict[Literal["question","response"],str]] = Field(default_factory=list,max_length=30)
     context: str = Field(default="",max_length=4000)
@@ -91,6 +92,7 @@ def all_items(connection):
 @router.get("")
 def snapshot():
     with db() as connection:
+        connection.execute("BEGIN")
         return {
             "items":all_items(connection),
             "sources":[source_dict(row) for row in connection.execute(

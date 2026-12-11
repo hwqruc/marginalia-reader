@@ -167,21 +167,30 @@ export default function PaperMap(props:WorkProps & {paper?:Paper;split:boolean; 
         if(!batches[0].length)throw new Error('empty')
         const inserted: {graph:MapResult; ids:Map<string,string>}[]=[]
         let count=0
+        const pageCache=new Map<number,string>()
+        const prior=new Map(nodes.filter(node=>node.generation_key).map(node=>[node.generation_key,node.id]))
         for(const materials of batches) {
           if(signal.aborted)return
           const output=await ask({task:'map',prompt:`${paper.title}\nPreferred node sequence: ${template.join(', ')}.`,materials})
           const batch={graph:output,ids:new Map<string,string>()}
           for(const result of output.nodes) {
-            const pageText=result.page?await getPageText(document,result.page):''
+            if(result.page&&!pageCache.has(result.page))pageCache.set(result.page,await getPageText(document,result.page))
+            const pageText=result.page?pageCache.get(result.page) ?? '':''
+            const keyBytes=new TextEncoder().encode(JSON.stringify([result.title,result.quote,result.page,result.category]))
+            const digest=await crypto.subtle.digest('SHA-256',keyBytes)
+            const generation_key=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,'0')).join('')
+            const existing=prior.get(generation_key)
+            if(existing){batch.ids.set(result.id,existing);continue}
             const quote=result.quote.trim().replace(/\s+/g,' ')
             const unique=Boolean(result.verified && pageText.indexOf(quote)>=0 && pageText.indexOf(quote)===pageText.lastIndexOf(quote))
             const duplicate=nodes.find(node=>node.origin==='ai' && node.title===result.title && node.text===result.text)
             if(duplicate){batch.ids.set(result.id,duplicate.id);continue}
             const order=nodes.length+count++
             const item=newItem('node',{paper:paper.id,title:result.title,text:result.text,category:result.category,
-              origin:'ai',verification:unique?'verified':'unverified',unverified_quote:unique?'':result.quote,
+              origin:'ai',generation_key,verification:unique?'verified':'unverified',unverified_quote:unique?'':result.quote,
               x:30+(order%3)*228,y:35+Math.floor(order/3)*128})
             const saved=await knowledgeApi.save(item,unique && result.page?[{paper:paper.id,page:result.page,quote,rects:[]}]:[])
+            prior.set(generation_key,saved.id)
             batch.ids.set(result.id,saved.id)
           }
           inserted.push(batch)
@@ -244,7 +253,12 @@ export default function PaperMap(props:WorkProps & {paper?:Paper;split:boolean; 
     }
   }
 
-  return <section className="workspace map-workspace" data-history={historyTick}>
+  return <section className="workspace map-workspace" data-history={historyTick} onKeyDown={event=>{
+    if(event.target instanceof Element && event.target.closest('input,textarea,select,dialog'))return
+    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){
+      event.preventDefault();void restore(!event.shiftKey)
+    }
+  }}>
     <WorkHeader kind="map" k={k} close={close}>
       {paper && <button className="secondary" onClick={toggleSplit}><Columns2 size={15}/>{k(split?'full':'split')}</button>}
       <button className="secondary" disabled={!ready || !paper || assist.busy || findingScope} title={ready?undefined:k('modelRequired')}
@@ -296,13 +310,19 @@ export default function PaperMap(props:WorkProps & {paper?:Paper;split:boolean; 
               const bend=Math.max(20,Math.abs(to-from)/2)*(right?1:-1)
               return <g key={keyOf(edge)} data-origin={edge.origin}>
                 <path d={`M${from} ${y} C${from+bend} ${y} ${to-bend} ${end} ${to} ${end}`} markerEnd="url(#map-arrow)"/>
-                <text x={(from+to)/2} y={(y+end)/2-8}>{k(edge.relation)}</text>
+                <text x={(from+to)/2} y={Math.abs(y-end)<30?Math.min(a.y,b.y)-5:(y+end)/2-8}>{k(edge.relation)}</text>
               </g>
             })}
           </svg>
           {view.nodes.filter(node=>!query||[node.title,node.text,k(node.category)].join(' ').toLowerCase().includes(query.toLowerCase())).map(node=>
             <button type="button" className="graph-node" key={node.id} aria-current={node.id===current?.id}
               style={{left:node.x,top:node.y,width:nodeWidth,minHeight:nodeHeight}}
+              onKeyDown={event=>{
+                const offsets:Record<string,[number,number]>={ArrowLeft:[-14,0],ArrowRight:[14,0],ArrowUp:[0,-14],ArrowDown:[0,14]}
+                const delta=offsets[event.key]
+                if(delta&&!busy){event.preventDefault();void change(()=>knowledgeApi.save({...node,
+                  x:Math.max(0,Math.min(20000,node.x+delta[0])),y:Math.max(0,Math.min(20000,node.y+delta[1]))}))}
+              }}
               onClick={()=>setFocus(node.id)} onDoubleClick={()=>setEditing(node)}
               onPointerDown={event=>{
                 if(event.button!==0)return

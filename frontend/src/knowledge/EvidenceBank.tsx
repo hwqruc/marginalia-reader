@@ -43,7 +43,9 @@ export default function EvidenceBank(props:WorkProps & {focus:string;setFocus:(i
   const sources=new Map(snapshot.sources.map(source=>[source.id,source]))
   const currentLinks=snapshot.links.filter(link=>proposition?link.to_id===proposition.id:claims.some(item=>item.id===link.to_id))
   const entries=snapshot.items.filter(item=>item.kind==='evidence')
-  const relevant=entries.filter(item=>!proposition&&!project || currentLinks.some(link=>link.from_id===item.id))
+  const relevant=entries.filter(item=>claim==='unfiled'
+    ? !snapshot.links.some(link=>link.from_id===item.id&&allClaims.some(value=>value.id===link.to_id))
+    : !proposition&&!project || currentLinks.some(link=>link.from_id===item.id))
     .sort((a,b)=>a.order-b.order||b.created.localeCompare(a.created))
   const roleOf=(id:string)=>currentLinks.find(link=>link.from_id===id)?.relation ?? 'pending'
   const shown=relevant.filter(item=>(!role||currentLinks.some(link=>link.from_id===item.id&&link.relation===role)||
@@ -142,6 +144,8 @@ export default function EvidenceBank(props:WorkProps & {focus:string;setFocus:(i
           {project && <IconButton label={k('edit')} onClick={()=>{const item=allProjects.find(value=>value.id===project);if(item)edit(item)}}><Pencil/></IconButton>}
         </div>
         <button className="queue-row" aria-current={!claim} onClick={()=>{setClaim('');setFocus('')}}>{k('all')}</button>
+        {!project && <button className="queue-row" aria-current={claim==='unfiled'}
+          onClick={()=>{setClaim('unfiled');setFocus('')}}>{k('unfiled')}</button>}
         {claims.map((item,index)=><div className="claim-row" key={item.id}>
           <button className="queue-row" aria-current={claim===item.id} onClick={()=>{setClaim(item.id);setFocus('')}}>{item.title}</button>
           <IconButton label={k('moveUp')} disabled={index===0} onClick={()=>reorder(index,-1)}><ArrowUp/></IconButton>

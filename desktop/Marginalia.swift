@@ -205,17 +205,28 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if ProcessInfo.processInfo.environment["MARGINALIA_SMOKE_TEST"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-                webView.evaluateJavaScript("""
-                    JSON.stringify({
+                webView.callAsyncJavaScript("""
+                    const result = {
                       title: document.title,
-                      body: document.body.innerText.slice(0, 220),
-                      errors: window.marginaliaErrors,
-                      reader: !!document.querySelector('.paper canvas'),
+                      reader: !!document.querySelector('.paper canvas[data-rendered=true]'),
                       text: !!document.querySelector('.textLayer span'),
-                      folder: !!document.querySelector('button[aria-label="New folder"],button[aria-label="新建文件夹"]')
-                    })
-                    """) { result, _ in
-                        print(result ?? "Failed to inspect the desktop reader")
+                      folder: !!document.querySelector('button[aria-label="New folder"],button[aria-label="新建文件夹"]'),
+                      workspaces: []
+                    };
+                    for (const [key, selector] of [['map','.map-workspace'],['questions','.question-workspace'],['evidence','.evidence-workspace']]) {
+                      document.querySelector('.workspace-nav .' + key)?.click();
+                      for (let step=0; step<30 && !document.querySelector(selector); step++) {
+                        await new Promise(resolve=>setTimeout(resolve,75));
+                      }
+                      if (document.querySelector(selector)) result.workspaces.push(key);
+                    }
+                    result.errors=window.marginaliaErrors;
+                    return JSON.stringify(result);
+                    """, arguments: [:], in: nil, in: .page) { outcome in
+                        switch outcome {
+                        case .success(let result): print(result ?? "Failed to inspect the desktop reader")
+                        case .failure(let error): print(error.localizedDescription)
+                        }
                         fflush(stdout)
                         NSApp.terminate(nil)
                     }

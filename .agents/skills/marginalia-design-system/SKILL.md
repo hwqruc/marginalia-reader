@@ -12,3 +12,10 @@ Use the [design specification](../../../docs/design.md) for tokens, alignment, i
 - Prefer typography, paper, and thin rules. Use the colored annotation marks as visual signals and preserve the focus outline.
 - Check actual reader screenshots at 1440×1000 and 1280×800, then narrow the viewport. Exercise keyboard and pointer reading, the three themes, and both UI languages. Verify a sample annotation after zooming and reopening.
 - Keep live canvas and text layers near the viewport. Check a long PDF with more than one open tab before changing rendering, caching, or scroll restoration.
+
+## Research workspaces
+
+- Place the three module icons in the top bar. Keep capture in the selection toolbar and keep independent workspaces out of the reading gutter.
+- Use sage for Paper Map, muted purple for the Question Bank, and warm brown for the Evidence Bank. Use color as a cue alongside readable labels and state.
+- Keep author excerpts, AI suggestions, and user interpretation visually separate. An unmatched AI quotation gets a status and no cited page. A linked excerpt opens the PDF and briefly locates the exact span.
+- Read [the v0.2 design and architecture](../../../docs/beyond-reading.md) before changing capture, source anchors, or cross-workspace navigation. Reuse the same anchor in conversions.

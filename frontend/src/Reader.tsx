@@ -193,6 +193,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
     overlay.className = 'source-flash-group'
     overlay.setAttribute('aria-hidden','true')
     const show = () => {
+      if (!surface.querySelector('canvas[data-rendered=true]')) return
       const layer = surface.querySelector('.textLayer')
       const rects = source.rects.length ? source.rects : layer ? quoteGeometry(layer,source.quote,surface.getBoundingClientRect()) : []
       if (!rects.length || overlay.childElementCount) return
@@ -205,7 +206,7 @@ export default function Reader({ paper, settings, t, updatePaper, configure, toa
       scroll.scrollTo({top:Math.max(0,row.offsetTop+rects[0].y*surface.offsetHeight-130)})
     }
     const observer = new MutationObserver(show)
-    observer.observe(surface,{childList:true,subtree:true})
+    observer.observe(surface,{childList:true,subtree:true,attributes:true,attributeFilter:['data-rendered']})
     show()
     const timer = window.setTimeout(()=>{observer.disconnect();overlay.remove()},4500)
     return ()=>{window.clearTimeout(timer);observer.disconnect();overlay.remove()}

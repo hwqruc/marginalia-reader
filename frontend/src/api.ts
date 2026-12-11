@@ -51,7 +51,7 @@ export const api = {
   },
 }
 
-export type StreamEvent = {text?: string; done?: boolean; error?: string; status?: number; cached?: boolean; result?:unknown; usage?:{total_tokens?:number; prompt_tokens?:number; completion_tokens?:number}}
+export type StreamEvent = {text?: string; done?: boolean; error?: string; status?: number; cached?: boolean; result?:unknown; usage?:{total_tokens?:number; prompt_tokens?:number; completion_tokens?:number;cost?:number;currency?:string}}
 type AiRequest = {text: string; title: string; context: string; mode?: Mode; refresh?: boolean}
 
 export async function translate(

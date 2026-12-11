@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { json } from '../api'
 import type { Item, Link, Snapshot, Source, SourceInput } from './types'
 
@@ -20,7 +20,12 @@ export const knowledgeApi = {
 
 export function useKnowledge(onError:()=>void) {
   const [snapshot,setSnapshot] = useState(empty)
-  const refresh = useCallback(async () => {setSnapshot(await knowledgeApi.load())},[])
+  const generation=useRef(0)
+  const refresh = useCallback(async () => {
+    const revision=++generation.current
+    const data=await knowledgeApi.load()
+    if(revision===generation.current)setSnapshot(data)
+  },[])
   useEffect(() => {void refresh().catch(onError)},[refresh,onError])
   return {snapshot,refresh}
 }

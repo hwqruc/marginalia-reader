@@ -1,6 +1,7 @@
 import type { Lang } from '../types'
 
 const labels:Record<string,[string,string]> = {
+  reportedCost:['Provider-reported cost','服务商报告费用'], alreadyLinked:['Already linked','已关联'],
   selectedPaper:['Current paper','当前论文'], addHighlight:['Add highlight to map','把高光添加到地图'],
   explicit:['Author link per AI','AI 判为作者明示'], inferred:['AI inference','AI 推断'],
   read:['Return to reader','返回阅读'], map:['Paper Map','论文地图'], questions:['Question Bank','疑问库'],

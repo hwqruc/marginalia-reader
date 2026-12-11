@@ -17,9 +17,20 @@ A local-first, bilingual academic PDF reader. Select a passage to translate it i
 - Five highlight colors, underlining, page-linked Markdown notes, and Markdown export. Save AI output with its own attribution.
 - Metadata editing, nested folders, importing directly into folders, tags, favorites, English and Simplified Chinese, and light, warm, and dark themes.
 
+## Beyond Reading
+
+Use **Capture** on a PDF selection to add a source to a map, a question, or evidence. Press **Q** to leave a question in the margin.
+
+| Paper Map | Question Bank | Evidence Bank |
+| --- | --- | --- |
+| [Screenshot](assets/beyond-paper-map.png) | [Screenshot](assets/beyond-question-bank.png) | [Screenshot](assets/beyond-evidence-bank.png) |
+| Edit argument nodes and relationships, then check the original passage. | Track what you want to understand and retain your own answers. | Organize source-backed evidence around research propositions. |
+
+[Watch the capture and source-jump demo](assets/beyond-reading-demo.gif) · [User guide and migration notes](docs/beyond-reading-guide.md)
+
 ## Download for Mac
 
-Download [Marginalia for Apple silicon](https://github.com/hwqruc/marginalia-reader/releases/download/v0.1.2-preview.1/Marginalia-macOS-arm64.zip), unzip it, and double-click **Marginalia.app** in Finder. The app bundles its local service and opens its own window. The preview is ad-hoc signed. If macOS blocks it after download, use **System Settings → Privacy & Security → Open Anyway** after the first launch attempt.
+Download [Marginalia for Apple silicon](https://github.com/hwqruc/marginalia-reader/releases/download/v0.2.0-preview.1/Marginalia-macOS-arm64.zip), unzip it, and double-click **Marginalia.app** in Finder. The app bundles its local service and opens its own window. The preview is ad-hoc signed. If macOS blocks it after download, use **System Settings → Privacy & Security → Open Anyway** after the first launch attempt.
 
 The desktop library lives in `~/Library/Application Support/Marginalia`. The original browser preview uses its own data directory. To move an existing library, create a backup and restore it to the desktop data directory before the first launch.
 
@@ -59,6 +70,6 @@ Restore to a new directory and use `MARGINALIA_DATA_DIR` to open it. The archive
 
 ## Roadmap
 
-On the roadmap are OCR, freehand ink, citation exchange, reusable prompts and glossaries, native provider profiles, multimodal analysis, a research workspace, and desktop packaging for more platforms. See [implementation notes](docs/implementation.md) and the [design specification](docs/design.md).
+On the roadmap are OCR, freehand ink, citation exchange, reusable prompts and glossaries, native provider profiles, multimodal analysis, deeper cross-paper synthesis, and desktop packaging for more platforms. See [implementation notes](docs/implementation.md) and the [design specification](docs/design.md).
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT License](LICENSE)

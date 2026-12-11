@@ -18,6 +18,7 @@ async function select(page:Page,words:string) {
 }
 
 test('capture a PDF question, create a map, and organize evidence from the same source',async ({page})=>{
+  await page.setViewportSize({width:1280,height:800})
   await page.goto('/')
   await select(page,'Read for the work a passage performs.')
   await page.keyboard.press('q')
@@ -33,9 +34,12 @@ test('capture a PDF question, create a map, and organize evidence from the same 
   await page.screenshot({path:resolve(screenshotDir,'question-bank.png')})
   await page.getByRole('button',{name:/Reading as a Method · PDF pages 1/}).click()
   await expect(page.locator('.source-flash-group span').first()).toBeVisible()
+  await expect(page.locator('[data-pdf-page="1"] canvas[data-rendered=true]')).toBeVisible()
+  await page.screenshot({path:resolve(screenshotDir,'beyond-source-jump.png')})
 
   await select(page,'Read for the work a passage performs.')
   await page.locator('.translation').getByRole('button',{name:'Capture'}).click()
+  await page.screenshot({path:resolve(screenshotDir,'beyond-capture.png')})
   await page.getByRole('button',{name:'Add to Paper Map'}).click()
   await dialog.getByRole('textbox',{name:'Title',exact:true}).fill('Identify the work of a passage')
   await dialog.getByRole('textbox',{name:'Notes'}).fill('A definition and a finding support different kinds of inference.')
@@ -51,6 +55,15 @@ test('capture a PDF question, create a map, and organize evidence from the same 
   await page.getByRole('combobox',{name:'Link to'}).selectOption({label:'Identify the work of a passage'})
   await page.getByRole('button',{name:'Link entries',exact:true}).click()
   await expect(page.locator('.graph-lines g')).toHaveCount(1)
+  await page.getByRole('button',{name:'Undo',exact:true}).click()
+  await expect(page.locator('.graph-lines g')).toHaveCount(0)
+  await page.getByRole('button',{name:'Redo',exact:true}).click()
+  await expect(page.locator('.graph-lines g')).toHaveCount(1)
+  for (const format of ['svg','png','md','json']) {
+    const downloading=page.waitForEvent('download')
+    await page.getByRole('combobox',{name:'Export'}).selectOption(format)
+    expect((await downloading).suggestedFilename()).toBe('paper-map.'+format)
+  }
   await page.getByRole('button',{name:/Identify the work of a passage/}).first().click()
   await page.screenshot({path:resolve(screenshotDir,'paper-map.png')})
   await page.getByRole('button',{name:'Save as evidence',exact:true}).click()
@@ -104,4 +117,15 @@ test('generate a verified map with a mock provider and retain a user-edited node
   await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click()
   await generate()
   await expect(page.getByRole('button',{name:/My edited interpretation/})).toBeVisible()
+  await expect(page.getByRole('button',{name:/Read for the work/})).toHaveCount(0)
+  await page.getByRole('button',{name:'Question Bank',exact:true}).click()
+  await page.getByRole('button',{name:'Ask AI',exact:true}).click()
+  await expect(page.locator('.ai-turn')).toContainText('distinguishing the observation')
+  await page.getByRole('button',{name:'Save AI answer',exact:true}).click()
+  await expect(page.locator('.question-detail').getByRole('combobox',{name:'Status'})).toHaveValue('studying')
+  await page.getByRole('button',{name:'Evidence Bank',exact:true}).click()
+  await page.getByRole('button',{name:'Analyze evidence',exact:true}).click()
+  await page.getByRole('button',{name:'Start analysis',exact:true}).click()
+  await expect(page.locator('.evidence-content .ai-turn')).toContainText('comparable conditions')
+  await expect(page.locator('.evidence-content .ai-turn').getByRole('button',{name:/Reading as a Method/})).toBeVisible()
 })

@@ -7,8 +7,8 @@ import { evidenceRoles, newItem, nodeTypes, questionCategories, questionStates, 
 
 const editLabels = {project:'newProject',proposition:'newProposition',node:'newNode',question:'newQuestion',evidence:'newEvidence',template:'newTemplate'}
 
-export default function EntryEditor({item, sources=[], library, k, close, finish, initialTarget=''}:
-  {item:Item;sources?:SourceInput[];library:Item[];k:K;close:()=>void; finish:(item:Item)=>Promise<void>;initialTarget?:string}) {
+export default function EntryEditor({item, sources=[], library, k, close, finish, initialTarget='', linked=[]}:
+  {item:Item;sources?:SourceInput[];library:Item[];k:K;close:()=>void; finish:(item:Item)=>Promise<void>;initialTarget?:string;linked?:string[]}) {
   const [draft,setDraft] = useState(item)
   const [target,setTarget] = useState(initialTarget)
   const [existing,setExisting] = useState('')
@@ -55,7 +55,7 @@ export default function EntryEditor({item, sources=[], library, k, close, finish
         attachOptions.length>0 && <label>{k('addSource')}
           <select value={existing} onChange={event=>setExisting(event.target.value)}>
             <option value="">{k(editLabels[draft.kind])}</option>
-            {attachOptions.map(value=><option key={value.id} value={value.id}>{value.title || k('later')}</option>)}
+            {attachOptions.map(value=><option key={value.id} value={value.id}>{value.title || k('later')}{linked.includes(value.id)&&` · ${k('alreadyLinked')}`}</option>)}
           </select>
         </label>}
       {!existing && <>

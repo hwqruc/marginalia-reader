@@ -49,6 +49,7 @@ function watchPage(root: HTMLElement, page: HTMLElement, handler: Visible) {
   if (!entry) {
     const handlers = new Map<Element, Visible>()
     const observer = new IntersectionObserver((changes) => {
+      if (!root.clientWidth || !root.clientHeight) return
       for (const change of changes) handlers.get(change.target)?.(change.isIntersecting)
     }, {root, rootMargin:'780px 0px'})
     entry = {observer, handlers}
@@ -111,12 +112,14 @@ const Page = memo(function Page({ doc, number, width, initialRatio, root, notes,
       drawing = page.render({canvas:surface, viewport, transform:[density,0,0,density,0,0], background:'#fffefa'})
       text = new TextLayer({ textContentSource: page.streamTextContent(), container, viewport })
       await Promise.all([drawing.promise, text.render()])
+      if (!disposed) surface.dataset.rendered='true'
       if (!disposed && !container.querySelector('span')) setNotice('scanned')
     })().catch(() => { if (!disposed) setNotice('loadError') })
     return () => {
       disposed = true
       drawing?.cancel()
       text?.cancel()
+      delete surface.dataset.rendered
       surface.width = surface.height = 0
       container.replaceChildren()
     }

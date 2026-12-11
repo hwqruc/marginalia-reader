@@ -140,7 +140,7 @@ def test_provider_key_only_resolves_preset_and_keeps_key_out_of_response(client,
     assert client.get("/api/settings").json()["keySaved"]
 
 
-def test_knowledge_migration_and_shared_anchor_round_trip(client):
+def test_knowledge_migration_and_shared_anchor_round_trip(client,tmp_path):
     paper, _ = import_pdf(client)
     uid = str(uuid4())
     note = {"id":uid,"page":1,"quote":"Exact source","rects":[{"x":.1,"y":.2,"w":.14,"h":.03}],
@@ -174,6 +174,22 @@ def test_knowledge_migration_and_shared_anchor_round_trip(client):
     assert len(snapshot["sources"]) == 1
     assert {entry["relation"] for entry in snapshot["links"]} == {"supports","challenges"}
     assert client.get(f"/api/papers/{paper}/notes").json()[0]["anchor_id"] == note_anchor
+    original = (ROOT / "assets/reading-as-a-method.pdf").read_bytes()
+    second_paper = client.post("/api/papers", headers={**LOCAL,"Content-Type":"application/pdf",
+        "X-Paper-Metadata":json.dumps({"title":"Second fixture","pages":4})},
+        content=original+b"\n% second fixture\n").json()["id"]
+    fields = {key:value for key,value in evidence.items() if key not in {"created","updated"}}
+    updated = client.put("/api/knowledge/items/"+evidence["id"],headers=LOCAL,json={
+        **fields,"sources":[{"paper":second_paper,"page":1,"quote":"Second source","rects":[]}]})
+    assert updated.status_code == 200
+    updated_snapshot=client.get("/api/knowledge").json()
+    assert {source["paper"] for source in updated_snapshot["sources"]} == {paper,second_paper}
+    archive,destination=tmp_path/"knowledge.zip",tmp_path/"restored"
+    backup(store.DATA,archive)
+    restore(archive,destination)
+    with sqlite3.connect(destination/"library.sqlite3") as restored:
+        assert restored.execute("SELECT COUNT(*) FROM knowledge_links").fetchone() == (2,)
+        assert restored.execute("SELECT COUNT(*) FROM knowledge_sources").fetchone() == (2,)
 
 
 def test_structured_ai_verifies_quote_and_filters_unknown_evidence():

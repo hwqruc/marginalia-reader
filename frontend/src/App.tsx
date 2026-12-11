@@ -218,6 +218,10 @@ export default function App() {
   const showQuestion=useCallback((id:string)=>{
     setWork('questions');setFocus(id)
   },[])
+  const linkedCapture=editor ? snapshot.items.filter(item=>item.anchors.some(id=>editor.item.anchors.includes(id) ||
+    editor.sources?.some(candidate=>snapshot.sources.some(source=>source.id===id&&source.paper===candidate.paper&&
+      source.page===candidate.page&&source.quote===candidate.quote&&
+      Math.abs((source.rects[0]?.y ?? 0)-(candidate.rects[0]?.y ?? 0)) < .015)))).map(item=>item.id) : []
   const readerVisible=work==='read'||(work==='map'&&split)
   const workProps={snapshot,papers,k,ready:modelReady(settings),refresh,close:()=>openWorkspace('read'),
     edit:(item:Item,target?:string)=>setEditor({item,target}),jump,convert}
@@ -353,7 +357,7 @@ export default function App() {
         setFilter(`folder:${normalized}`)
       }}/>}
     {editor && <EntryEditor key={editor.item.id} item={editor.item} sources={editor.sources}
-      library={snapshot.items} k={k} initialTarget={editor.target} close={()=>setEditor(undefined)}
+      library={snapshot.items} k={k} initialTarget={editor.target} linked={linkedCapture} close={()=>setEditor(undefined)}
       finish={async saved=>{
         if(editor.converted && saved.kind==='proposition') {
           await knowledgeApi.save({...editor.converted,status:'converted'})

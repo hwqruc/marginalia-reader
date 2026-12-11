@@ -17,9 +17,20 @@
 - 五色高光、下划线、与原文关联的 Markdown 页边笔记。支持导出 Markdown，并标记保存下来的 AI 内容。
 - 文献元数据、可新建的多级文件夹、导入到选中文件夹、标签、收藏、中英文界面，以及明亮、护眼和深色主题。
 
+## Beyond Reading · 超越阅读
+
+选中 PDF 原文，在悬浮窗点击「收集」，即可添加为地图节点、疑问或证据。按 **Q** 可在页边留下疑问。
+
+| 论文地图 | 疑问库 | 证据库 |
+| --- | --- | --- |
+| [界面截图](assets/beyond-paper-map.png) | [界面截图](assets/beyond-question-bank.png) | [界面截图](assets/beyond-evidence-bank.png) |
+| 编辑论证节点及关系，回到原文核验。 | 记录尚未理解的问题，保留自己的解答。 | 围绕研究命题组织可以追溯的证据。 |
+
+[查看收集和返回原文演示](assets/beyond-reading-demo.gif) · [使用指南与迁移说明](docs/beyond-reading-guide.md)
+
 ## 下载 macOS 版
 
-下载 [Marginalia（Apple 芯片）](https://github.com/hwqruc/marginalia-reader/releases/download/v0.1.2-preview.1/Marginalia-macOS-arm64.zip)，解压后在 Finder 双击 **Marginalia.app**。应用会打开独立窗口，内置本地服务。预览版使用临时签名。如果 macOS 拦截从浏览器下载的应用，首次尝试打开后，可在 **系统设置 → 隐私与安全性 → 仍要打开**中放行。
+下载 [Marginalia（Apple 芯片）](https://github.com/hwqruc/marginalia-reader/releases/download/v0.2.0-preview.1/Marginalia-macOS-arm64.zip)，解压后在 Finder 双击 **Marginalia.app**。应用会打开独立窗口，内置本地服务。预览版使用临时签名。如果 macOS 拦截从浏览器下载的应用，首次尝试打开后，可在 **系统设置 → 隐私与安全性 → 仍要打开**中放行。
 
 桌面版文献库保存在 `~/Library/Application Support/Marginalia`。浏览器预览版使用独立目录。可在首次启动桌面版前，将旧文献库备份并恢复到桌面版的数据位置。
 
@@ -59,6 +70,6 @@ python -m backend.backup restore library.zip ./restored-library
 
 ## 路线图
 
-后续包括 OCR、手绘、引文交换、可复用 Prompt、术语库、原生模型适配、多模态解释、研究工作台和其他平台的桌面封装。详见[实施记录](docs/implementation.md)及[设计规范](docs/design.md)。
+后续包括 OCR、手绘、引文交换、可复用 Prompt、术语库、原生模型适配、多模态解释、更深入的跨文献综合分析和其他平台的桌面封装。详见[实施记录](docs/implementation.md)及[设计规范](docs/design.md)。
 
 [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [MIT 协议](LICENSE)

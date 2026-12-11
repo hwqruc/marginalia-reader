@@ -63,8 +63,7 @@ export default function QuestionBank(props:WorkProps & {focus:string; setFocus:(
   function analyzeGaps() {
     setGapPrompt(false)
     void assist.run<Findings>(async askModel=>{
-      const result=await askModel({task:'gaps',prompt:'Create a learning sequence.',materials:questions.slice(0,60)
-        .filter(item=>item.title.trim()).map(item=>({id:item.id,text:`${item.title}\n${item.category}`}))})
+      const result=await askModel({task:'gaps',prompt:'Create a learning sequence.',materials:questions.filter(item=>item.title.trim()).slice(0,60).map(item=>({id:item.id,text:`${item.title}\n${item.category}`}))})
       setPath(result.findings.map(({text,references})=>
         text+'\n'+references.map(id=>questions.find(item=>item.id===id)?.title).filter(Boolean).join(' · ')).join('\n\n'))
     })

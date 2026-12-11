@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ArrowUpRight, CornerUpLeft, Copy, ExternalLink } from 'lucide-react'
+import { CornerUpLeft, Copy, ExternalLink } from 'lucide-react'
 import { copy, download, IconButton } from '../UI'
 import type { Paper } from '../types'
 import type { useAssist } from './assist'
 import type { K } from './strings'
-import type { Item, Link, Snapshot, Source, Workspace } from './types'
+import type { Item, Snapshot, Source, Workspace } from './types'
 
 export type WorkProps = {
   snapshot:Snapshot; papers:Paper[]; k:K; ready:boolean; refresh:()=>Promise<void>; close:()=>void
@@ -62,6 +62,7 @@ export function AnalysisState({assist,k}:{assist:ReturnType<typeof useAssist>;k:
     {assist.busy && <div className="analysis-state" role="status">{k('thinking')}
       <button className="secondary" onClick={assist.cancel}>{k('stop')}</button></div>}
     {assist.error && <p role="alert" className="error">{k(assist.error==='cancelled'?'cancelled':'failed')}</p>}
+    {Object.entries(assist.cost).map(([currency,cost])=><p className="quiet" key={currency}>{k('reportedCost')} {currency} {cost.toFixed(6)}</p>)}
     {assist.usage>0 && <p className="quiet">{k('tokenUsage')} {assist.usage.toLocaleString()}</p>}
   </>
 }
@@ -79,15 +80,7 @@ export function displayTitle(item:Item,k:K) {
   return item.title || k(item.kind==='question'?'later':'untitled')
 }
 
-export function groupLinks(links:Link[], to:string) {
-  return links.filter(link=>link.to_id===to)
-}
-
 export function exportText(filename:string,format:string,data:string) {
   const mime:Record<string,string> = {json:'application/json',md:'text/markdown',csv:'text/csv',svg:'image/svg+xml',bib:'application/x-bibtex'}
   download(data,filename+'.'+format,(mime[format]??'text/plain')+';charset=utf-8')
-}
-
-export function Backlink({jump,title}:{jump:()=>void;title:string}) {
-  return <button className="text-action" onClick={jump}>{title}<ArrowUpRight size={14}/></button>
 }

@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 from urllib.parse import urlsplit
+from math import isfinite
 
 import httpx
 from fastapi import HTTPException
@@ -113,6 +114,11 @@ async def completion(settings, key, body, refresh=False, probe=False, messages=N
                         if isinstance(measured, dict):
                             usage = {key:value for key,value in measured.items()
                                      if key in {"prompt_tokens","completion_tokens","total_tokens"} and isinstance(value,int)}
+                            cost, currency = measured.get("cost"), measured.get("currency")
+                            if isinstance(cost,(int,float)) and isfinite(cost) and cost >= 0 and (
+                                isinstance(currency,str) and len(currency)==3 and currency.isalpha()
+                            ):
+                                usage.update(cost=cost,currency=currency.upper())
                         choices = chunk.get("choices") or []
                         if choices:
                             finished = finished or bool(choices[0].get("finish_reason"))

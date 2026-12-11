@@ -13,3 +13,11 @@ React state and the native browser edit controls keep the first version small. F
 ## macOS preview
 
 The desktop bundle uses a native AppKit window with WKWebView, a bundled Python/FastAPI worker, an authenticated loopback connection started on demand, and macOS Keychain for opt-in credential persistence. It requires no separately installed browser server, Node, or Python. The desktop library uses the application-support directory. The source browser preview can still run independently. See `scripts/build-macos.sh` for the local Apple silicon build and ad-hoc signing steps.
+
+## Beyond Reading preview
+
+Schema 3 adds shared source anchors and three research workspaces. [Architecture and implementation plan](beyond-reading.md) · [Usage and migration](beyond-reading-guide.md).
+
+The web regression suite exercises real PDF selection, the capture menu, a margin question, cross-module anchor reuse, map relationships and history, PNG/SVG/Markdown/JSON and CSV downloads, reload, and existing reading workflows. Mocked AI checks cover valid and invalid map quotations, preserving edited nodes, question explanations, and linked evidence analysis. Backend tests cover preserving annotation JSON during migration, multi-paper sources, role-specific relationships, and backup restore. The published screenshots were captured at 1280 × 800 from the original redistributable reading guide and test entries created in the application.
+
+The preview identifies sources with physical PDF page numbers. Automatic printed-page recognition, merging long-paper map batches into a single global argument, and quality testing across production model credentials remain follow-up work. AI cost is displayed only when returned alongside usage by the provider.
