@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 Preview 1 · Research Intelligence
+
+- Adds Home, a walkthrough and in-app help.
+- Adds Research Copilot with scoped context, verified PDF references and local conversation history.
+- Adds Smart Read with configurable outputs and a review Inbox before suggestions enter the workspace.
+- Adds Reading Skills, a basic Idea Studio and macOS ChatGPT sign-in with a separate usage gate.
+- Upgrades existing libraries to schema 4 and includes research records in backups.
+
 ## 0.2.0 Preview 1 · Beyond Reading
 
 - Adds Paper Map, Question Bank, and Evidence Bank with shared PDF source anchors.

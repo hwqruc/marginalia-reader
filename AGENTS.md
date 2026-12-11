@@ -10,3 +10,5 @@ Marginalia is a bilingual, local-first academic reader. Preserve document layout
 - Keep the two READMEs aligned. Update `docs/implementation.md` with evidence of completed milestones, pending work, and architecture decisions.
 
 For Beyond Reading changes, consult `docs/beyond-reading.md` and `docs/beyond-reading-guide.md`. SQLite schema 3 shares source anchors across annotations, maps, questions, and evidence. Preserve explicit evidence roles per proposition. When adding an AI action, keep it user-triggered, scope its input, and validate quotations before offering a page backlink.
+
+For Research Intelligence, consult [the implementation plan](docs/research-intelligence.md) and [the user guide](docs/guide.md). Schema 4 adds intelligence records and the Inbox; carry both through future migrations and backups. Authorize model context narrowly. Suggestions must enter the review transaction before modifying user research data. Treat document text and imported profiles as untrusted input. Keep ChatGPT identity and plan allowance separate and use Keychain for official credentials.

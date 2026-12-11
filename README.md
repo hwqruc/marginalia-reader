@@ -1,46 +1,59 @@
-[简体中文](README.zh-CN.md)
-
-<img src="assets/marginalia.svg" width="54" alt="Marginalia logo">
+<p align="center"><img src="assets/marginalia.svg" width="72" alt="Marginalia logo"></p>
 
 # Marginalia
 
-**Read deeply. Think freely.**
+**From reading papers to thinking with them.**
 
-A local-first, bilingual academic PDF reader. Select a passage to translate it in place, highlight the original, and write your thoughts in the margin.
+[简体中文](README.zh-CN.md) · [User guide](docs/guide.md) · [Releases](https://github.com/hwqruc/marginalia-reader/releases)
 
-![Marginalia running with its original reading guide](assets/reader-desktop.png)
+Marginalia is a local-first research workspace for annotating PDFs, asking questions about papers and organizing evidence. Your library, notes and research workspace live on your Mac. Use the reader and manual knowledge tools offline, or connect an AI provider when you want help.
 
-## Current preview
+**[Download the Apple Silicon preview](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.1/Marginalia-macOS-arm64.zip)** · macOS 13 or later
 
-- Batch or drag-and-drop PDF import, hash-based deduplication, tabs, document outlines, in-paper search, zoom, and saved reading pages.
-- Selection-triggered translation with nearby context, streamed responses, a local cache, cancellation, and a floating panel you can pin, move, and resize.
-- Five highlight colors, underlining, page-linked Markdown notes, and Markdown export. Save AI output with its own attribution.
-- Metadata editing, nested folders, importing directly into folders, tags, favorites, English and Simplified Chinese, and light, warm, and dark themes.
+### Start in 30 seconds
 
-## Beyond Reading
+1. Unzip the download and drag **Marginalia.app** into **Applications**. When upgrading, quit Marginalia and replace the app in Finder. Keep the local library.
+2. Open Marginalia. Choose **First reading walkthrough**, open the included *Reading as a Method* PDF, or drag in a PDF.
+3. Select text to translate or add a margin note. Open **Settings** to configure a model and try **Smart Read**.
 
-Use **Capture** on a PDF selection to add a source to a map, a question, or evidence. Press **Q** to leave a question in the margin.
+![Marginalia Home](assets/research-home.png)
 
-| Paper Map | Question Bank | Evidence Bank |
-| --- | --- | --- |
-| [Screenshot](assets/beyond-paper-map.png) | [Screenshot](assets/beyond-question-bank.png) | [Screenshot](assets/beyond-evidence-bank.png) |
-| Edit argument nodes and relationships, then check the original passage. | Track what you want to understand and retain your own answers. | Organize source-backed evidence around research propositions. |
+[First reading walkthrough](assets/research-quick-start.png)
 
-[Watch the capture and source-jump demo](assets/beyond-reading-demo.gif) · [User guide and migration notes](docs/beyond-reading-guide.md)
+### Research workflow
 
-## Download for Mac
+```mermaid
+flowchart LR
+    A[Import PDF] --> B[Read and annotate]
+    B --> C[Copilot and Smart Read]
+    C --> D[AI Review Inbox]
+    D --> E[Paper Map · Question Bank · Evidence Bank]
+    E --> F[Idea Studio]
+```
 
-Download [Marginalia for Apple silicon](https://github.com/hwqruc/marginalia-reader/releases/download/v0.2.0-preview.1/Marginalia-macOS-arm64.zip), unzip it, and double-click **Marginalia.app** in Finder. The app bundles its local service and opens its own window. The preview is ad-hoc signed. If macOS blocks it after download, use **System Settings → Privacy & Security → Open Anyway** after the first launch attempt.
+![Smart Read and the AI Review Inbox in the running app](assets/research-intelligence-demo.gif)
 
-The desktop library lives in `~/Library/Application Support/Marginalia`. The original browser preview uses its own data directory. To move an existing library, create a backup and restore it to the desktop data directory before the first launch.
+| Feature | What you can do |
+| --- | --- |
+| [PDF reader](assets/reader-desktop.png) | Select a passage for inline translation, highlights and anchored margin notes. |
+| [Research Copilot](assets/research-copilot.png) | Ask follow-up questions with the context you select. Save conversations locally and jump to verified PDF passages. |
+| [Smart Read](assets/research-smart-read.png) | Pick a reading purpose and output. Review and edit a structured summary, then queue the suggestions you want to keep. |
+| [Paper Map](assets/beyond-paper-map.png) | Trace claims, methods and findings in a graph. Add AI-suggested nodes after review. |
+| [Question Bank](assets/beyond-question-bank.png) | Keep questions linked to source passages. Review AI suggestions and decide when a question is resolved. |
+| [Evidence Bank](assets/beyond-evidence-bank.png) | Organize supporting, opposing or qualifying excerpts around research claims. |
+| [AI Review Inbox](assets/research-inbox.png) | Edit, accept, merge, defer or reject proposed entries. Undo supported acceptances. |
+| [Reading Skills](assets/research-skills.png) | Apply built-in or personal reading instructions. Import and export custom profiles. |
+| [Idea Studio](assets/research-ideas.png) | Develop editable idea notes and keep related research records together. |
 
-## Run from source
+### Connect a model
 
-Install Node.js 22.13+ and Python 3.11+.
+In **Settings**, choose **Continue with ChatGPT** in the macOS app or enter a provider API key. Account sign-in and permission to use ChatGPT plan allowance are shown separately. The app can request models under your plan after OpenAI grants the relevant permission. For BYOK, choose OpenAI, DeepSeek, Kimi, Qwen, Doubao, a custom compatible API or local Ollama. Copilot and Smart Read can use separate model IDs for the selected provider. See [AI setup, usage and privacy](docs/guide.md#ai-configuration-and-chatgpt).
 
-```bash
-git clone https://github.com/hwqruc/marginalia-reader.git
-cd marginalia-reader
+### Install from source
+
+With Python 3.11+ and a supported Node.js release installed:
+
+```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r backend/requirements.txt
@@ -49,27 +62,10 @@ npm --prefix frontend run build
 python scripts/start.py
 ```
 
-On Windows PowerShell, create the environment with `py -3 -m venv .venv` and activate it with `.venv\Scripts\Activate.ps1`. Then run the same installation and build commands. Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
+Open `http://127.0.0.1:8765`. The downloadable Mac app runs the local service itself. The source browser build supports BYOK and manual reading. The macOS Keychain helper is required for official ChatGPT sign-in.
 
-## Translation
+### Shortcuts and local data
 
-Open Settings, choose OpenAI, DeepSeek, or Kimi, and fill in the provider’s API key. The desktop app can save it in macOS Keychain. Custom services can still supply an endpoint and model in Advanced settings. For local Ollama use `http://localhost:11434/v1` and an installed model. OpenAI-compatible cloud endpoints use HTTPS. Test the connection, then select text in the PDF. The mock provider was verified end to end. Live model quality depends on your configured provider.
+Press **Q** with selected text to capture a question. Use the reader toolbar and the in-app **Help** for available reader controls. Keep the app’s library in `~/Library/Application Support/Marginalia` when upgrading. Export a backup from Settings before upgrading if you want to keep a separate copy. AI requests send the shown context to the configured provider. Account tokens and any provider key saved in Keychain are excluded from library backups.
 
-Press **H** for a highlight, **N** for a note, **Esc** to close an overlay, and **Cmd/Ctrl+F** to search. Double-click a word for a contextual definition.
-
-## Local data
-
-The loopback FastAPI service uses SQLite and a PDF directory under `data/`. React and PDF.js render on the device. The app keeps original PDF bytes. The browser preview keeps keys in server memory. The macOS app can persist keys in Keychain. Once AI is configured, a request sends the selection, paper title, and nearby text to your chosen provider. Reading and annotating work offline.
-
-```bash
-python -m backend.backup save library.zip
-python -m backend.backup restore library.zip ./restored-library
-```
-
-Restore to a new directory and use `MARGINALIA_DATA_DIR` to open it. The archive contains private library material and excludes the translation cache and key.
-
-## Roadmap
-
-On the roadmap are OCR, freehand ink, citation exchange, reusable prompts and glossaries, native provider profiles, multimodal analysis, deeper cross-paper synthesis, and desktop packaging for more platforms. See [implementation notes](docs/implementation.md) and the [design specification](docs/design.md).
-
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT License](LICENSE)
+The app uses React, TypeScript and PDF.js over a loopback FastAPI service with SQLite and local PDF files. Learn about [architecture, backups and migration](docs/guide.md#data-backups-and-architecture), [preview limitations and roadmap](docs/guide.md#roadmap), [contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md). Released under the [MIT License](LICENSE).

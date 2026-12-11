@@ -1,46 +1,59 @@
-[English](README.md)
-
-<img src="assets/marginalia.svg" width="54" alt="Marginalia 标识">
+<p align="center"><img src="assets/marginalia.svg" width="72" alt="Marginalia 标志"></p>
 
 # Marginalia
 
-**Read deeply. Think freely.**
+**从阅读论文，到借助论文思考。**
 
-一款本地优先的双语学术 PDF 阅读器。选中文字即可在原文旁翻译、标记重点并写下自己的思考。
+[English](README.md) · [中文使用指南](docs/guide.zh-CN.md) · [版本发布](https://github.com/hwqruc/marginalia-reader/releases)
 
-![Marginalia 实际运行截图，阅读原创示例文献](assets/reader-desktop.png)
+Marginalia 是本地优先的学术阅读工作台。你可以阅读和标注 PDF、提出疑问，并围绕自己的研究命题整理证据。文献库、笔记和研究记录保存在你的 Mac 上。离线时可以阅读和手动整理，需要 AI 协助时再连接模型。
 
-## 当前预览
+**[下载 Apple Silicon 预览版](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.1/Marginalia-macOS-arm64.zip)** · macOS 13 或更新版本
 
-- 拖拽和批量导入、按哈希去重、多标签页、PDF 目录、文内搜索、缩放和阅读页码恢复。
-- 选区触发上下文翻译，支持流式输出、本地缓存和取消。悬浮窗可固定、拖动、缩放。
-- 五色高光、下划线、与原文关联的 Markdown 页边笔记。支持导出 Markdown，并标记保存下来的 AI 内容。
-- 文献元数据、可新建的多级文件夹、导入到选中文件夹、标签、收藏、中英文界面，以及明亮、护眼和深色主题。
+### 30 秒开始
 
-## Beyond Reading · 超越阅读
+1. 解压，将 **Marginalia.app** 拖到「应用程序」。升级时先退出 Marginalia，然后在 Finder 中替换应用，保留原有文献库。
+2. 打开 Marginalia。用「首次阅读引导」打开内置示例《Reading as a Method》，也可以拖入自己的 PDF。
+3. 划选原文可触发翻译或添加页边笔记。要试用「智能阅读」，先在「设置」里连接一个模型。
 
-选中 PDF 原文，在悬浮窗点击「收集」，即可添加为地图节点、疑问或证据。按 **Q** 可在页边留下疑问。
+![Marginalia 首页](assets/research-home.png)
 
-| 论文地图 | 疑问库 | 证据库 |
-| --- | --- | --- |
-| [界面截图](assets/beyond-paper-map.png) | [界面截图](assets/beyond-question-bank.png) | [界面截图](assets/beyond-evidence-bank.png) |
-| 编辑论证节点及关系，回到原文核验。 | 记录尚未理解的问题，保留自己的解答。 | 围绕研究命题组织可以追溯的证据。 |
+[首次阅读引导](assets/research-quick-start.png)
 
-[查看收集和返回原文演示](assets/beyond-reading-demo.gif) · [使用指南与迁移说明](docs/beyond-reading-guide.md)
+### 科研工作流
 
-## 下载 macOS 版
+```mermaid
+flowchart LR
+    A[导入 PDF] --> B[阅读与批注]
+    B --> C[研究助手与智能阅读]
+    C --> D[AI 审核收件箱]
+    D --> E[论文地图 · 疑问库 · 证据库]
+    E --> F[灵感工作室]
+```
 
-下载 [Marginalia（Apple 芯片）](https://github.com/hwqruc/marginalia-reader/releases/download/v0.2.0-preview.1/Marginalia-macOS-arm64.zip)，解压后在 Finder 双击 **Marginalia.app**。应用会打开独立窗口，内置本地服务。预览版使用临时签名。如果 macOS 拦截从浏览器下载的应用，首次尝试打开后，可在 **系统设置 → 隐私与安全性 → 仍要打开**中放行。
+![实际运行的智能阅读与 AI 审核收件箱](assets/research-intelligence-demo.gif)
 
-桌面版文献库保存在 `~/Library/Application Support/Marginalia`。浏览器预览版使用独立目录。可在首次启动桌面版前，将旧文献库备份并恢复到桌面版的数据位置。
+| 功能 | 可做什么 |
+| --- | --- |
+| [PDF 阅读器](assets/reader-desktop.png) | 划选原文触发悬浮翻译，添加高光和带原文位置的页边批注。 |
+| [研究助手](assets/research-copilot.png) | 围绕你选择的上下文连续追问，在本地保留会话，并跳到已核验的原文。 |
+| [智能阅读](assets/research-smart-read.png) | 按阅读目的选择产物，检查和编辑结构化总结，再把要保留的建议送审。 |
+| [论文地图](assets/beyond-paper-map.png) | 用图梳理论点、方法和发现，将审核通过的 AI 节点加入地图。 |
+| [疑问库](assets/beyond-question-bank.png) | 保存关联原文的问题，审核 AI 建议，自行决定疑问是否已解决。 |
+| [证据库](assets/beyond-evidence-bank.png) | 按研究命题整理支持、反驳和限定性证据。 |
+| [AI 审核收件箱](assets/research-inbox.png) | 编辑、接受、合并、延后或拒绝建议，撤销支持撤回的收录。 |
+| [阅读技能](assets/research-skills.png) | 使用内置或自定义的阅读指令，导入和导出自定义配置。 |
+| [灵感工作室](assets/research-ideas.png) | 编辑研究想法，保留与已有研究记录的关联。 |
 
-## 从源码运行
+### 连接模型
 
-准备 Node.js 22.13+ 和 Python 3.11+。
+在「设置」里使用 macOS 应用的 **Continue with ChatGPT**，或配置自己的 API Key。软件分别显示账号身份和订阅额度授权。OpenAI 授予额度权限后，应用才会尝试使用对应模型。API 接入支持 OpenAI、DeepSeek、Kimi、通义千问、豆包、兼容接口和本地 Ollama。研究助手和智能阅读可在同一个提供商下选用不同模型。详见[模型配置、用量与隐私](docs/guide.zh-CN.md#模型配置与-chatgpt)。
 
-```bash
-git clone https://github.com/hwqruc/marginalia-reader.git
-cd marginalia-reader
+### 从源码运行
+
+安装 Python 3.11 或更新版本，以及可运行项目构建的 Node.js。
+
+```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r backend/requirements.txt
@@ -49,27 +62,10 @@ npm --prefix frontend run build
 python scripts/start.py
 ```
 
-在 Windows PowerShell 下，用 `py -3 -m venv .venv` 创建虚拟环境，用 `.venv\Scripts\Activate.ps1` 激活，再执行其余安装和构建命令。打开 [http://127.0.0.1:8765](http://127.0.0.1:8765)。
+浏览器打开 `http://127.0.0.1:8765`。下载版 Mac 应用会自行启动本地服务。源码的浏览器模式可用 API Key 和手动阅读功能，官方 ChatGPT 登录需要 macOS 应用的钥匙串组件。
 
-## 翻译
+### 快捷键与本地数据
 
-在设置中选择 OpenAI、DeepSeek 或 Kimi，填写该服务商的 API Key。桌面版可将密钥保存在 macOS 钥匙串。自定义服务的地址和模型可以在高级设置中填写。本地 Ollama 可使用 `http://localhost:11434/v1` 和已安装的模型。兼容的云端地址使用 HTTPS。测试连接后，在 PDF 上选中文字即可开始。端到端测试使用模拟模型，实际译文取决于配置的服务。
+选中文字后按 **Q**，可打开疑问收录。其他阅读控制可在工具栏和应用内「帮助」查看。升级时保留 `~/Library/Application Support/Marginalia`，也可先在设置里导出一份备份。AI 请求会把界面显示的上下文发送给已配置的服务。备份不包含账号令牌或保存在 macOS 钥匙串中的 API Key。
 
-按 **H** 高光、**N** 创建批注、**Esc** 关闭浮层，按 **Cmd/Ctrl+F** 搜索。双击单词可查看语境释义。
-
-## 数据与隐私
-
-FastAPI 仅监听本机回环地址，使用 `data/` 下的 SQLite 和 PDF 文件夹。React 和 PDF.js 在本机渲染。应用保留原始文件字节，浏览器预览版的密钥保存在会话内存，macOS 桌面版可通过钥匙串持久保存。配置 AI 后，模型请求会向所选服务发送选区、篇名和邻近文本。阅读与标注可离线完成。
-
-```bash
-python -m backend.backup save library.zip
-python -m backend.backup restore library.zip ./restored-library
-```
-
-恢复到新目录，通过 `MARGINALIA_DATA_DIR` 打开。备份包含私人文献及笔记，排除翻译缓存和密钥。
-
-## 路线图
-
-后续包括 OCR、手绘、引文交换、可复用 Prompt、术语库、原生模型适配、多模态解释、更深入的跨文献综合分析和其他平台的桌面封装。详见[实施记录](docs/implementation.md)及[设计规范](docs/design.md)。
-
-[贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [MIT 协议](LICENSE)
+项目使用 React、TypeScript、PDF.js，以及本机 FastAPI 服务、SQLite 和 PDF 文件。参见[架构、备份与迁移](docs/guide.zh-CN.md#数据备份与架构)、[预览限制及路线图](docs/guide.zh-CN.md#路线图)、[贡献指南](CONTRIBUTING.md)和[安全反馈](SECURITY.md)。采用 [MIT 许可证](LICENSE)。

@@ -1,0 +1,17 @@
+name: Bug report
+description: Report a problem in Marginalia
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Marginalia version and macOS version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps, expected result and actual result
+      description: Use the bundled sample or another redistributable PDF. Remove account details, API keys and private material.
+    validations:
+      required: true

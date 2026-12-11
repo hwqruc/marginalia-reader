@@ -21,3 +21,15 @@ Schema 3 adds shared source anchors and three research workspaces. [Architecture
 The web regression suite exercises real PDF selection, the capture menu, a margin question, cross-module anchor reuse, map relationships and history, PNG/SVG/Markdown/JSON and CSV downloads, reload, and existing reading workflows. Mocked AI checks cover valid and invalid map quotations, preserving edited nodes, question explanations, and linked evidence analysis. Backend tests cover preserving annotation JSON during migration, multi-paper sources, role-specific relationships, and backup restore. The published screenshots were captured at 1280 × 800 from the original redistributable reading guide and test entries created in the application.
 
 The preview identifies sources with physical PDF page numbers. Automatic printed-page recognition, merging long-paper map batches into a single global argument, and quality testing across production model credentials remain follow-up work. AI cost is displayed only when returned alongside usage by the provider.
+
+## Research Intelligence preview
+
+Schema 4 adds local sessions, summaries, skills and ideas, plus an Inbox with duplicate fingerprints and reversible review transactions. Accepted records keep shared PDF anchors. The model sees the allowed context packet and returns text or validated structured proposals. The application applies knowledge mutations only through explicit review actions. Smart Read splits long PDFs and can continue unfinished batches while the analysis is open.
+
+Verification used the original sample and a local mock provider. The browser suite covers scope confirmation, a linked Copilot citation back to the PDF, math rendering, conversation and idea persistence, Smart Read result generation, Inbox acceptance and undo, and the previous import, annotation, and knowledge workflows. Backend verification includes signed OAuth identity and PKCE with mocked upstream responses, scope gating and model filtering, backup, migration, and review transactions. The live ChatGPT browser and provider responses require an eligible account and are open acceptance items. The npm security check reports four low-severity math-renderer advisories and no moderate, high or critical findings.
+
+The reusable [Actions workflow source](github-actions-ci.yml) is included in the repository. The publishing credential has repository access without workflow write permission, so hosted activation is pending.
+
+The signed Apple Silicon ZIP was unpacked and launched in WKWebView. The packaged reader rendered the sample PDF and its text layer and opened the three knowledge workspaces. An isolated v0.2 library migrated from schema 3 to 4 and retained both sample annotations.
+
+The [English](guide.md) and [中文](guide.zh-CN.md) user guides cover usage, migration, and known limits.

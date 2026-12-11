@@ -19,3 +19,10 @@ Use the [design specification](../../../docs/design.md) for tokens, alignment, i
 - Use sage for Paper Map, muted purple for the Question Bank, and warm brown for the Evidence Bank. Use color as a cue alongside readable labels and state.
 - Keep author excerpts, AI suggestions, and user interpretation visually separate. An unmatched AI quotation gets a status and no cited page. A linked excerpt opens the PDF and briefly locates the exact span.
 - Read [the v0.2 design and architecture](../../../docs/beyond-reading.md) before changing capture, source anchors, or cross-workspace navigation. Reuse the same anchor in conversions.
+
+## Research Intelligence
+
+- Open Copilot on demand and preserve a readable PDF column. The context picker and send confirmation name what will go to the model.
+- Use the existing typography, themes, and thin separators on Home, Smart Read and the Inbox. Verified source links show PDF locations, and unmatched quotes use a text status.
+- Display generated drafts with clear controls for reviewing, accepting and undoing changes. Keep model status and usage close to the request.
+- Use the bundled sample and a mock model for public screenshots. Verify the source jump and acceptance in the running reader.
