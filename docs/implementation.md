@@ -33,3 +33,13 @@ The reusable [Actions workflow source](github-actions-ci.yml) is included in the
 The signed Apple Silicon ZIP was unpacked and launched in WKWebView. The packaged reader rendered the sample PDF and its text layer and opened the three knowledge workspaces. An isolated v0.2 library migrated from schema 3 to 4 and retained both sample annotations.
 
 The [English](guide.md) and [中文](guide.zh-CN.md) user guides cover usage, migration, and known limits.
+
+## From Idea to Paper preview
+
+[Workspace design](writing-design.md) · [Writing guide](writing-guide.md) · [中文指南](writing-guide.zh-CN.md)
+
+Schema 5 adds project membership, ProseMirror JSON drafts, version snapshots, an FTS5 index over existing source excerpts, and a local usage ledger. The migration reused the original reading and knowledge IDs. An isolated v0.3 library moved from schema 4 to 5 and retained both sample annotations. The signed Apple Silicon ZIP was unpacked and opened in WKWebView. The packaged build rendered the sample PDF, opened the inherited workspaces and loaded Research Studio.
+
+ESLint, the production build and TypeScript checks passed. The final checks passed 4 frontend unit tests, 13 backend tests and 8 Chrome end-to-end scenarios. The writing scenario created an idea and project, opened the original PDF in split view, added a citation, switched to IEEE without an AI call, linked an evidence entry, reopened the manuscript, requested a local mock review of the selected text, accepted it and exported Word. The DOCX XML was checked for the manuscript, citation and bibliography, then the document was opened and visually checked through LibreOffice. This scenario used only redistributable sample data.
+
+The backend checks cover shared PDF membership, stable annotations, FTS source retrieval, stale revision rejection, snapshot restore, cached translation, blocked oversized AI requests and mock ChatGPT plan permission. Hosted GitHub Actions activation remains pending workflow write access. Real ChatGPT account authorization, full-length multilingual manuscript performance and additional platform packaging have separate acceptance work.

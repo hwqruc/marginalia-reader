@@ -26,3 +26,9 @@ Use the [design specification](../../../docs/design.md) for tokens, alignment, i
 - Use the existing typography, themes, and thin separators on Home, Smart Read and the Inbox. Verified source links show PDF locations, and unmatched quotes use a text status.
 - Display generated drafts with clear controls for reviewing, accepting and undoing changes. Keep model status and usage close to the request.
 - Use the bundled sample and a mock model for public screenshots. Verify the source jump and acceptance in the running reader.
+
+## Writing Studio
+
+- Keep manuscript typography calm and the original PDF usable in a separate scrolling pane.
+- Use an explicit project and scope control for each source list. Keep a structured citation visually distinct from a paragraph evidence link.
+- Show original text beside each proposed replacement before allowing it to modify the manuscript. Keep costs, source retrieval and export available without cloud calls where possible.

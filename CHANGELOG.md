@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 Preview 1 · From Idea to Paper
+
+- Adds project-based writing, shared paper membership, draft templates and local version snapshots.
+- Adds offline CSL citations, paragraph evidence links and native Word and Markdown exports.
+- Adds a scoped writing review with explicit application and an AI usage ledger with local limits.
+- Migrates existing libraries to schema 5 and indexes known source excerpts locally.
+
 ## 0.3.0 Preview 2
 
 - Follow the configured macOS HTTPS proxy for official ChatGPT sign-in and plan requests.

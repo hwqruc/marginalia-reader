@@ -1,14 +1,14 @@
-<p align="center"><img src="assets/marginalia.svg" width="72" alt="Marginalia 标志"></p>
+<p align="center"><img src="assets/marginalia.svg" width="72" alt="Marginalia 是本地优先的学术研究工作台，连接阅读、思考、证据与写作。PDF、草稿、证据和笔记保存在你的 Mac 上。阅读、写作、引用和导出都可以离线完成。
 
 # Marginalia
 
-**从阅读论文，到借助论文思考。**
+**从灵感萌芽，到一篇值得读的论文。**
 
 [English](README.md) · [中文使用指南](docs/guide.zh-CN.md) · [版本发布](https://github.com/hwqruc/marginalia-reader/releases)
 
 Marginalia 是本地优先的学术阅读工作台。你可以阅读和标注 PDF、提出疑问，并围绕自己的研究命题整理证据。文献库、笔记和研究记录保存在你的 Mac 上。离线时可以阅读和手动整理，需要 AI 协助时再连接模型。
 
-**[下载 Apple Silicon 预览版](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.2/Marginalia-macOS-arm64.zip)** · macOS 13 或更新版本
+**[下载 Apple Silicon 预览版](https://github.com/hwqruc/marginalia-reader/releases/download/v0.5.0-preview.1/Marginalia-macOS-arm64.zip)** · macOS 13 或更新版本
 
 ### 30 秒开始
 
@@ -44,6 +44,23 @@ flowchart LR
 | [AI 审核收件箱](assets/research-inbox.png) | 编辑、接受、合并、延后或拒绝建议，撤销支持撤回的收录。 |
 | [阅读技能](assets/research-skills.png) | 使用内置或自定义的阅读指令，导入和导出自定义配置。 |
 | [灵感工作室](assets/research-ideas.png) | 编辑研究想法，保留与已有研究记录的关联。 |
+
+### 从灵感到论文
+
+1. 记录灵感，并将它转为研究项目。
+2. 添加已有论文或导入 PDF，在「写作工作室」边写边读。
+3. 输入 **@** 插入引用，将已核验的证据关联到段落，再导出 Word 或 Markdown。
+
+| 工作区 | 能完成什么 |
+| --- | --- |
+| [研究工作台](assets/writing-project.png) | 维护项目文献关联、文档、研究记忆和决策日志。 |
+| [写作工作室](assets/writing-split.png) | 与原 PDF 分屏写作，自动保存、比较版本并导出。 |
+| [证据关联写作](assets/writing-evidence.png) | 将证据库条目关联到段落，回到 PDF 原文核对。 |
+| [局部审阅](assets/writing-review.png) | 审阅选中的正文，确认后应用修改建议。 |
+
+![Marginalia 中从灵感到导出草稿的演示](assets/writing-demo.gif)
+
+[写作与引用指南](docs/writing-guide.zh-CN.md) · [迁移与测试说明](docs/implementation.md)
 
 ### 连接模型
 

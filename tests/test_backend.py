@@ -318,8 +318,7 @@ def test_chatgpt_plan_uses_system_proxy_and_responses_input(client, monkeypatch)
 
 
 def test_writing_projects_preserve_shared_papers_versions_and_usage(client):
-    from uuid import uuid4
-    paper=client.get("/api/papers").json()[0]["id"]
+    paper,_=import_pdf(client)
     idea=str(uuid4())
     saved=client.put(f"/api/intelligence/records/{idea}",headers=LOCAL,
                      json={"id":idea,"kind":"idea","paper":paper,"title":"Idea","text":"Original context"})
@@ -329,6 +328,12 @@ def test_writing_projects_preserve_shared_papers_versions_and_usage(client):
     base=f"/api/studio/projects/{first}"
     assert client.get(base).json()["context"]=="Original context"
     assert client.get(base).json()["papers"]==[paper]
+    note=str(uuid4())
+    marker={"id":note,"page":1,"quote":"Read for the work a passage performs.",
+            "rects":[{"x":.1,"y":.4,"w":.3,"h":.02}],"color":"green","mark":"highlight","text":"","source":"user"}
+    assert client.put(f"/api/papers/{paper}/notes/{note}",headers=LOCAL,json=marker).status_code==200
+    search=client.post(f"{base}/sources",headers=LOCAL,json={"text":"passage performs"})
+    assert search.json()[0]["quote"]==marker["quote"]
     assert client.put(f"/api/studio/projects/{other}/members/paper/{paper}",headers=LOCAL).status_code==200
     assert client.delete(f"{base}/members/paper/{paper}",headers=LOCAL).status_code==200
     assert client.get(f"/api/studio/projects/{other}").json()["papers"]==[paper]

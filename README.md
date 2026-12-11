@@ -1,14 +1,14 @@
-<p align="center"><img src="assets/marginalia.svg" width="72" alt="Marginalia logo"></p>
+<p align="center"><img src="assets/marginalia.svg" width="72" alt="Marginalia is a local-first academic research workspace that connects reading, thinking, evidence, and writing. PDFs, drafts, sources and notes live on your Mac. Reading, writing, citation formatting and export work offline.
 
 # Marginalia
 
-**From reading papers to thinking with them.**
+**From a spark of thought to a paper worth reading.**
 
 [简体中文](README.zh-CN.md) · [User guide](docs/guide.md) · [Releases](https://github.com/hwqruc/marginalia-reader/releases)
 
 Marginalia is a local-first research workspace for annotating PDFs, asking questions about papers and organizing evidence. Your library, notes and research workspace live on your Mac. Use the reader and manual knowledge tools offline, or connect an AI provider when you want help.
 
-**[Download the Apple Silicon preview](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.2/Marginalia-macOS-arm64.zip)** · macOS 13 or later
+**[Download the Apple Silicon preview](https://github.com/hwqruc/marginalia-reader/releases/download/v0.5.0-preview.1/Marginalia-macOS-arm64.zip)** · macOS 13 or later
 
 ### Start in 30 seconds
 
@@ -44,6 +44,23 @@ flowchart LR
 | [AI Review Inbox](assets/research-inbox.png) | Edit, accept, merge, defer or reject proposed entries. Undo supported acceptances. |
 | [Reading Skills](assets/research-skills.png) | Apply built-in or personal reading instructions. Import and export custom profiles. |
 | [Idea Studio](assets/research-ideas.png) | Develop editable idea notes and keep related research records together. |
+
+### From Idea to Paper
+
+1. Record an idea and turn it into a research project.
+2. Add existing papers or import PDFs. Open **Writing Studio** to draft with a PDF alongside.
+3. Type **@** to cite a paper, link verified evidence to a paragraph, and export a Word or Markdown draft.
+
+| Workspace | What you can do |
+| --- | --- |
+| [Research Studio](assets/writing-project.png) | Manage shared paper memberships, documents, project context and decisions. |
+| [Writing Studio](assets/writing-split.png) | Draft next to the original PDF reader, autosave, compare versions and export. |
+| [Evidence-linked writing](assets/writing-evidence.png) | Link Evidence Bank entries to paragraphs and return to the PDF source. |
+| [Scoped review](assets/writing-review.png) | Review selected text and approve a proposed replacement before applying it. |
+
+![From idea to an exported draft in Marginalia](assets/writing-demo.gif)
+
+[Writing and citation guide](docs/writing-guide.md) · [Migration and test notes](docs/implementation.md)
 
 ### Connect a model
 

@@ -1,10 +1,12 @@
 # Marginalia user guide
 
+[Writing Studio guide](writing-guide.md)
+
 [简体中文](guide.zh-CN.md) · [Project home](../README.md)
 
 ## Getting started
 
-Download the [Apple Silicon preview](https://github.com/hwqruc/marginalia-reader/releases/download/v0.3.0-preview.2/Marginalia-macOS-arm64.zip), unzip it and drag Marginalia into Applications. This preview uses an ad hoc signature. macOS may ask you to confirm the first launch under **System Settings → Privacy & Security**. Open the app, follow **First reading walkthrough** in Home or import a PDF. Select text to translate, highlight or attach a note. Press **Q** with a selection to capture a question. Use in-app Help to reopen the guide.
+Download the [Apple Silicon preview](https://github.com/hwqruc/marginalia-reader/releases/download/v0.5.0-preview.1/Marginalia-macOS-arm64.zip), unzip it and drag Marginalia into Applications. This preview uses an ad hoc signature. macOS may ask you to confirm the first launch under **System Settings → Privacy & Security**. Open the app, follow **First reading walkthrough** in Home or import a PDF. Select text to translate, highlight or attach a note. Press **Q** with a selection to capture a question. Use in-app Help to reopen the guide.
 
 ## AI configuration and ChatGPT
 
