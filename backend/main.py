@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Stre
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import credentials
+from . import credentials, chatgpt, intelligence
 from .knowledge import router as knowledge_router
 from .research_ai import AnalysisRequest, instructions, validate_result
 from .sources import link_annotation
@@ -36,12 +36,14 @@ async def lifespan(application):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 app.include_router(knowledge_router)
+app.include_router(chatgpt.router)
+app.include_router(intelligence.router)
 
 
 @app.middleware("http")
 async def browser_boundary(request, call_next):
     desktop = os.environ.get("MARGINALIA_DESKTOP_TOKEN", "")
-    if desktop and request.url.path != "/desktop/start" and not hmac.compare_digest(
+    if desktop and request.url.path not in {"/desktop/start", chatgpt.CALLBACK} and not hmac.compare_digest(
         request.cookies.get("marginalia_desktop", "").encode(), desktop.encode()
     ):
         return JSONResponse({"detail": "Desktop session required"}, 403)
@@ -93,10 +95,14 @@ class Settings(StrictModel):
     tokens: int = Field(ge=32, le=16000)
     timeout: int = Field(ge=3, le=120)
     prompt: str = Field(max_length=3000)
+    copilot_model: str = Field(default="",max_length=200)
+    smart_model: str = Field(default="",max_length=200)
     map_model: str = Field(default="",max_length=200)
     question_model: str = Field(default="",max_length=200)
     evidence_model: str = Field(default="",max_length=200)
-    provider: Literal["off", "openai", "deepseek", "kimi", "custom"] = "custom"
+    ai_route: Literal["byok","chatgpt"] = "byok"
+    plan_model: str = Field(default="",max_length=200)
+    provider: Literal["off", "openai", "deepseek", "kimi", "qwen", "doubao", "custom"] = "custom"
     key: str | None = Field(default=None, max_length=3000, repr=False)
     remember: bool = False
 
@@ -311,11 +317,13 @@ def get_settings(request: Request):
 @app.put("/api/settings")
 def set_settings(request: Request, body: Settings):
     settings = body.model_dump(exclude={"key", "remember"})
-    if body.provider in PRESETS:
+    if body.provider in PRESETS and body.provider != "qwen":
         base, model = PRESETS[body.provider]
         settings.update(base=base, model=body.model.strip() or model)
     elif body.provider == "off":
         settings.update(base="", model="")
+    if body.provider == "qwen" and not settings["model"]:
+        settings["model"] = "qwen-plus"
     base = settings["base"].rstrip("/")
     settings["base"] = base
     if base:
@@ -349,10 +357,16 @@ def desktop_start(request: Request):
 def model_config(request, task=None):
     with db() as connection:
         settings = preferences(connection)
+    if settings["ai_route"]=="chatgpt":
+        if not settings["plan_model"]:
+            raise HTTPException(409, "Choose a ChatGPT model in Settings.")
+        key=chatgpt.access_token()
+        settings.update(provider="chatgpt",base=chatgpt.RESOURCE,model=settings["plan_model"])
+        return settings,key
     if not (settings["base"] and settings["model"]):
         raise HTTPException(409, "Configure a model to translate")
     if task:
-        model_field = {"map":"map_model","question":"question_model","gaps":"question_model","evidence":"evidence_model"}[task]
+        model_field = {"map":"map_model","question":"question_model","gaps":"question_model","evidence":"evidence_model","copilot":"copilot_model","propose":"copilot_model","smart":"smart_model"}[task]
         settings["model"] = settings[model_field] or settings["model"]
     base = settings["base"]
     key = (request.app.state.keys[base] if base in request.app.state.keys else
@@ -387,6 +401,14 @@ def analyze(request: Request, body: AnalysisRequest):
     return StreamingResponse(completion(
         settings,key,None, messages=messages, validate=lambda result:validate_result(body,result),
     ), media_type="application/x-ndjson")
+
+
+@app.post("/api/intelligence/analyze")
+def intelligent_read(request: Request, body: intelligence.Analyze):
+    settings,key=model_config(request,body.task)
+    messages,validate=intelligence.prompt_and_validator(body,settings)
+    return StreamingResponse(completion(settings,key,None,refresh=body.refresh,messages=messages,validate=validate),
+                             media_type="application/x-ndjson")
 
 
 @app.get("/api/health")

@@ -11,9 +11,9 @@ DATA = Path(os.environ.get("MARGINALIA_DATA_DIR", ROOT / "data")).expanduser()
 PDF_DIR = DATA / "pdf"
 ID_PATTERN = re.compile(r"[a-f0-9]{64}")
 
-DEFAULT_SETTINGS = {"language": "en", "target": "Simplified Chinese", "theme": "light",
+DEFAULT_SETTINGS = {"ai_route":"byok","plan_model":"","language": "en", "target": "Simplified Chinese", "theme": "light",
                     "auto": True, "style": "academic", "base": "", "model": "", "provider": "off",
-                    "map_model": "", "question_model": "", "evidence_model": "",
+                    "copilot_model": "", "smart_model": "", "map_model": "", "question_model": "", "evidence_model": "",
                     "temperature": 0.2, "tokens": 1800, "timeout": 35, "prompt": ""}
 
 
@@ -68,6 +68,11 @@ def init():
 
         with db() as connection:
             migrate(connection)
+    if version < 4:
+        from .intelligence import migrate as migrate_intelligence
+
+        with db() as connection:
+            migrate_intelligence(connection)
     os.chmod(DATA / "library.sqlite3", 0o600)
     if os.environ.get("MARGINALIA_SKIP_SAMPLE") != "1":
         seed()

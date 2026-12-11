@@ -153,7 +153,7 @@ def test_knowledge_migration_and_shared_anchor_round_trip(client,tmp_path):
         connection.execute("PRAGMA user_version=2")
     store.init()
     with store.db() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
         assert connection.execute("SELECT data FROM annotations WHERE id=?",(uid,)).fetchone()[0] == saved
     note_anchor = client.get(f"/api/papers/{paper}/notes").json()[0]["anchor_id"]
     def item(kind, **fields):
@@ -204,3 +204,83 @@ def test_structured_ai_verifies_quote_and_filters_unknown_evidence():
     result = validate_result(packet,json.dumps({"findings":[
         {"text":"Anchored","references":["known","unknown"]},{"text":"Ungrounded","references":["missing"]}]}))
     assert result == {"findings":[{"text":"Anchored","references":["known"]}]}
+
+
+def test_intelligence_inbox_reference_transaction_and_guarded_undo(client):
+    paper,_=import_pdf(client)
+    draft={"destination":"evidence","paper":paper,"title":"Exact evidence","text":"The excerpt supports a separate claim.",
+           "sources":[{"paper":paper,"page":1,"quote":"Read for the work a passage performs.","rects":[]}]}
+    queue="/api/intelligence/queue"
+    assert client.post(queue,headers=LOCAL,json={"items":[draft]}).json()["queued"]==1
+    assert client.post(queue,headers=LOCAL,json={"items":[draft]}).json()["queued"]==0
+    assert client.get("/api/knowledge").json()["items"]==[]
+    row=client.get("/api/intelligence").json()["inbox"][0]
+    proposition=str(uuid4())
+    assert client.put("/api/knowledge/items/"+proposition,headers=LOCAL,json={
+        "id":proposition,"kind":"proposition","title":"Claim"}).status_code==200
+    url="/api/intelligence/inbox/"+row["id"]
+    accepted=client.put(url,headers=LOCAL,json={"action":"accept","proposition":proposition,"role":"qualifies"}).json()
+    links=client.get("/api/knowledge").json()["links"]
+    assert links[0]["from_id"]==accepted["applied"] and links[0]["relation"]=="qualifies"
+    assert client.put(url,headers=LOCAL,json={"action":"undo"}).json()["state"]=="pending"
+    snapshot=client.get("/api/knowledge").json()
+    assert len(snapshot["items"])==1 and snapshot["links"]==[]
+    assert client.get("/api/intelligence/sources").json()[0]["paper"]==paper
+
+
+def test_official_identity_and_plan_scope_are_separate(client,monkeypatch):
+    from backend import chatgpt
+    import hashlib
+    import base64
+    from urllib.parse import urlparse,parse_qs
+    jwt=pytest.importorskip("jwt")
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from jwt.algorithms import RSAAlgorithm
+    profile={}
+    opened=[]
+    monkeypatch.setattr(chatgpt,"available",lambda:True)
+    monkeypatch.setattr(chatgpt,"stored",lambda:dict(profile))
+    monkeypatch.setattr(chatgpt,"persist",lambda data:(profile.clear(),profile.update(data)))
+    monkeypatch.setattr(chatgpt.subprocess,"run",lambda command,**_:opened.append(command[-1]))
+    private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+    jwk=json.loads(RSAAlgorithm.to_jwk(private.public_key()))
+    jwk.update(kid="official-fixture",alg="RS256")
+    class Response:
+        def __init__(self,data):
+            self.data=data
+        def json(self):
+            return self.data
+    def provider(method,url,**kwargs):
+        if url==chatgpt.DISCOVERY:
+            return Response({"issuer":chatgpt.ISSUER,"jwks_uri":chatgpt.ISSUER+"/jwks"})
+        if url.endswith("/jwks"):
+            return Response({"keys":[jwk]})
+        if url==chatgpt.RESOURCE+"/models":
+            assert kwargs["headers"]=={"Authorization":"Bearer fixture"}
+            return Response({"models":[
+                {"slug":"fixture-model","visibility":"list","display_name":"Fixture Model"},
+                {"slug":"hidden-model","visibility":"hidden"},
+            ]})
+        if url==chatgpt.TOKEN:
+            query=parse_qs(urlparse(opened[-1]).query)
+            verifier=kwargs["data"]["code_verifier"]
+            assert query["code_challenge"][0]==base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+            assert kwargs["data"]["redirect_uri"]==query["redirect_uri"][0]
+            raw=jwt.encode({"iss":chatgpt.ISSUER,"sub":"fixture","aud":"oaiapp_fixture","nonce":query["nonce"][0],
+                             "email":"fixture@example.test","exp":int(__import__('time').time())+60},
+                           private,algorithm="RS256",headers={"kid":"official-fixture"})
+            return Response({"token_type":"Bearer","access_token":"fixture","expires_in":240,"id_token":raw,"scope":"openid email"})
+        raise AssertionError(url)
+    monkeypatch.setattr(chatgpt,"fetch",provider)
+    client.base_url=httpx.URL("http://127.0.0.1:8765")
+    assert client.post("/api/chatgpt/start",headers=LOCAL,json={}).json()["pending"]
+    query=parse_qs(urlparse(opened[-1]).query)
+    assert query["client_id"]==["dynamic_agent_client"]
+    assert client.get("/auth/callback",params={"state":"invalid","code":"fixture","client_id":"oaiapp_fixture"}).status_code==400
+    assert client.get("/auth/callback",params={"state":query["state"][0],"code":"fixture","client_id":"oaiapp_fixture"}).status_code==200
+    assert client.get("/api/chatgpt").json()["connected"]
+    assert not client.get("/api/chatgpt").json()["sharing"]
+    assert client.get("/api/chatgpt/models").status_code==409
+    profile["scopes"].append(chatgpt.ALLOWANCE)
+    assert client.get("/api/chatgpt").json()["sharing"]
+    assert client.get("/api/chatgpt/models").json()==[{"id":"fixture-model","name":"Fixture Model"}]

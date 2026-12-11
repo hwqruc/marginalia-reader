@@ -19,7 +19,7 @@ def library_ids(database):
     with closing(sqlite3.connect(database)) as connection:
         if connection.execute("PRAGMA quick_check").fetchone() != ("ok",):
             raise ValueError("Library database contains errors")
-        if connection.execute("PRAGMA user_version").fetchone() not in {(1,), (2,), (3,)}:
+        if connection.execute("PRAGMA user_version").fetchone() not in {(1,), (2,), (3,), (4,)}:
             raise ValueError("Unsupported library schema")
         ids = [row[0] for row in connection.execute("SELECT id FROM papers")]
         if any(not isinstance(paper, str) or not ID_PATTERN.fullmatch(paper) for paper in ids):

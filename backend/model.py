@@ -12,6 +12,8 @@ from .store import db, now
 PRESETS = {
     "openai": ("https://api.openai.com/v1", "gpt-6.1-terra"),
     "deepseek": ("https://api.deepseek.com", "deepseek-flash"),
+    "qwen": ("", "qwen-plus"),
+    "doubao": ("https://ark.cn-beijing.volces.com/api/v3", "doubao-seed-1-6-flash-250715"),
     "kimi": ("https://api.moonshot.cn/v1", "moonshot-v1-8k"),
 }
 
@@ -77,6 +79,11 @@ async def completion(settings, key, body, refresh=False, probe=False, messages=N
     if settings["provider"] in {"openai","deepseek"} and validate:
         payload["stream_options"] = {"include_usage":True}
     cache_id = hashlib.sha256(json.dumps([url, payload], sort_keys=True).encode()).hexdigest()
+    is_responses = settings["provider"] == "chatgpt"
+    if is_responses:
+        url="https://api.openai.com/v1/responses"
+        payload={"model":settings["model"],"input":messages,"store":False,"stream":True}
+        cache_id = hashlib.sha256(json.dumps([url, "plan", payload], sort_keys=True).encode()).hexdigest()
     if not (refresh or probe):
         with db() as connection:
             cached = connection.execute("SELECT value FROM cache WHERE id = ?", (cache_id,)).fetchone()
@@ -110,6 +117,24 @@ async def completion(settings, key, body, refresh=False, probe=False, messages=N
                             finished = True
                             break
                         chunk = json.loads(data)
+                        if is_responses:
+                            event_type=chunk.get("type")
+                            if event_type in {"response.failed","response.incomplete","error"}:
+                                yield event(error="provider")
+                                return
+                            if event_type=="response.completed":
+                                finished=True
+                                measured=chunk.get("response",{}).get("usage",{})
+                                usage={name:measured[key] for name,key in (("prompt_tokens","input_tokens"),
+                                       ("completion_tokens","output_tokens"),("total_tokens","total_tokens")) if key in measured}
+                                break
+                            if event_type=="response.output_text.delta" and isinstance(chunk.get("delta"),str):
+                                output+=chunk["delta"]
+                                if len(output)>120_000:
+                                    yield event(error="provider")
+                                    return
+                                yield event(text=chunk["delta"])
+                            continue
                         measured = chunk.get("usage")
                         if isinstance(measured, dict):
                             usage = {key:value for key,value in measured.items()
